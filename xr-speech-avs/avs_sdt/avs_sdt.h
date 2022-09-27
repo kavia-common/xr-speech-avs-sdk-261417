@@ -110,6 +110,8 @@ void avs_server_msg(const char *message, unsigned long length);
 
 bool avs_sdt_update_mask_pii(avs_sdt_object_t object, bool enable);
 
+bool avs_sdt_send_msg(const char *msg);
+
 #ifdef __cplusplus
 }
 #endif

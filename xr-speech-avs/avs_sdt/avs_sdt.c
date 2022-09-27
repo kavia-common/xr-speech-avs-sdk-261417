@@ -37,6 +37,7 @@
 #include <sys/wait.h>
 #include <signal.h>
 
+
 #include "../AVS.h"
 
 #define AVS_SDT_IDENTIFIER (0xC11FB9C2)
@@ -290,4 +291,10 @@ void avs_server_msg(const char *message, unsigned long length){
    if(avs_obj->handlers.msg != NULL) {   
 		avs_obj->handlers.msg(message, length, avs_obj->user_data);
    }
+}
+
+bool avs_sdt_send_msg(const char *msg) {	
+	
+	return Voice_send_msg_to_server(msg);
+	
 }
