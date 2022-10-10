@@ -10,11 +10,11 @@
         // Unique device serial number. e.g. 123456
         "deviceSerialNumber":"123456",
         // The Client ID of the Product from developer.amazon.com
-        "clientId": "amzn1.application-oa2-client.b5c5e15c183546d5afb5b8d60e3ff3ca",
+        "clientId": "amzn1.application-oa2-client.77e94a9aa86947f883f403d095ec2335",
         // Product ID from developer.amazon.com
-        "productId": "metrologica_avs",
+        "productId": "RDK_Reference_VA",
         "manufacturerName": "RDK_Accelerator",
-        "description": "Metrological_AVS_Project"
+        "description": "RDKM_AVS_Project"
     },
     "capabilitiesDelegate":{
         // The endpoint to connect in order to send device capabilities.
