@@ -1,4 +1,4 @@
- /*
+/*
  * If not stated otherwise in this file or this component's LICENSE file the
  * following copyright and licenses apply:
  *
@@ -23,6 +23,7 @@
 
 #include <cstdlib>
 #include <stdint.h>
+#include <sqlite3.h>
 
 #include <curl/curl.h>
 #include <rapidjson/document.h>
@@ -33,10 +34,14 @@
 
 #include "AVS.h"
 
-#define AVS_EVENT_ENDPOINT "https://api.amazonalexa.com/v3/events"
+#define AVS_EVENT_ENDPOINT_PATH "/v3/events"
 #define AVS_HTTP_AUTH_HEADER "Authorization: Bearer "
 #define AVS_HTTP_TYPE_HEADER "Content-Type: application/json"
+#define AVS_MISC_DB_PATH "/root/AVS/db/miscDatabase.db"
 
+int get_avs_gateway(char* DBpath);
+
+std::string AvsGatewayURL("https://api.amazonalexa.com");
 WPEFramework::SmartScreen *AvsSmartScreen;
 
 void AVS_Initialize()
@@ -45,6 +50,8 @@ void AVS_Initialize()
 	{
 		AvsSmartScreen = new WPEFramework::SmartScreen();
 	}
+
+	get_avs_gateway(AVS_MISC_DB_PATH);
 }
 
 void AVS_DeInitialize()
@@ -82,40 +89,108 @@ void Voice_Data(const uint32_t seq,const uint8_t dataBuffer[], const uint16_t le
 	}
 	
 }
+
+void set_avs_gateway(const char *GatewayURL)
+{
+	rapidjson::Document doc;
+	std::string payload = GatewayURL;
+	rapidjson::Value::ConstMemberIterator Directive_It;
+	rapidjson::Value::ConstMemberIterator Payload_It;
+	XLOGD_DEBUG("SET AVS GATEWAY\n");
+	if(parseJSONString(payload, &doc)==true) {
+		// extract directive
+		if (!findJSONNode(doc, "directive", &Directive_It)) {
+			XLOGD_ERROR("parse msgPayload ERR: reason=DirectiveTagMissing\n");
+			return;
+		}
+		// extract payload
+		if (!findJSONNode(Directive_It->value, "payload", &Payload_It)) {
+			XLOGD_ERROR("parse msgPayload ERR: reason=payloadTagMissing\n");
+			return;
+		}
+		// extract gateway
+		if (!retrieveValue(Payload_It->value, "gateway", &AvsGatewayURL)) {
+			XLOGD_ERROR("parse msgPayload ERR: reason=GatewayTagMissing\n");
+			return;
+		}
+	}
+	XLOGD_DEBUG("Gateway URL updated %s\n",AvsGatewayURL.c_str());
+}
+
+static int SqlReadCallback(void* data, int argc, char** argv, char** azColName)
+{
+
+	rapidjson::Document doc;
+	std::string value;
+
+	XLOGD_DEBUG("SQL Read Callback!\n");
+
+	if(argc == 2){
+		if(argv[1] != NULL){
+			value = argv[1];
+			if(parseJSONString(value, &doc)==true) {
+				retrieveValue(doc, "gatewayURL", &AvsGatewayURL);
+				XLOGD_DEBUG("Gateway URL..!!! %s\n",AvsGatewayURL.c_str());
+			}
+		}
+	}
+	return 0;
+}
+
+int get_avs_gateway(char* DBpath)
+{
+	sqlite3* DB;
+	int ret = 0;
+	string data("CALLBACK FUNCTION");
+	string sql("SELECT * FROM avsGatewayManager_verificationState;");
+
+	ret = sqlite3_open(DBpath, &DB);
+	if (!ret) {
+		XLOGD_DEBUG("Opened Database Successfully!\n");
+		int rc = sqlite3_exec(DB, sql.c_str(), SqlReadCallback, (void*)data.c_str(), NULL);
+		if (rc != SQLITE_OK) {
+			XLOGD_ERROR("Error SELECT\n");
+			/* Reset to default */
+			AvsGatewayURL = "https://api.amazonalexa.com";
+			ret = 0;
+		} else {
+			XLOGD_DEBUG("Operation OK!\n");
+		}
+		sqlite3_close(DB);
+	} else {
+		XLOGD_ERROR("Error open DB: %s\n",sqlite3_errmsg(DB));
+	}
+
+	return (((ret != 0)?0:-1));
+}
+
 bool Voice_send_msg_to_server(const char *msg)
 {
 	rapidjson::Document doc;
 	std::string payload = msg;
+	std::string EventEndpoint = AvsGatewayURL;
 	std::string curlData;
 	std::string BearerToken;
 	std::string AuthHeader = AVS_HTTP_AUTH_HEADER;
-        std::string EventEndpoint;
 	rapidjson::Value::ConstMemberIterator Payload_It;
-        rapidjson::Value::ConstMemberIterator EventPayload_It;
 	rapidjson::Value::ConstMemberIterator Event_It;
 	rapidjson::Value::ConstMemberIterator Endpoint_It;
 	rapidjson::Value::ConstMemberIterator Scope_It;
-	if(parseJSONString(payload, &doc)==true) {
-                if (!findJSONNode(doc, "msgPayload", &Payload_It)) {
-                        XLOGD_ERROR("parse msgPayload ERR: reason=msgPayloadTagMissing\n");
-                        return false;
-                }
 
-                if (!retrieveValue(Payload_It->value, "endpoint", &EventEndpoint)) {
-                        EventEndpoint = AVS_EVENT_ENDPOINT;
-                }
-                
-		if (!retrieveValue(Payload_It->value, "eventPayload", &curlData)) {
+	EventEndpoint.append(AVS_EVENT_ENDPOINT_PATH);
+
+	if(parseJSONString(payload, &doc)==true) {
+		if (!retrieveValue(doc, "msgPayload", &curlData)) {
 			XLOGD_ERROR("parse msgPayload ERR: reason=msgPayloadTagMissing\n");
 			return false;
 		}
 		// extract msg payload
-		if (!findJSONNode(Payload_It->value, "eventPayload", &EventPayload_It)) {
+		if (!findJSONNode(doc, "msgPayload", &Payload_It)) {
 			XLOGD_ERROR("parse msgPayload ERR: reason=payloadTagMissing\n");
 			return false;
 		}
 		// extract event
-		if (!findJSONNode(EventPayload_It->value, "event", &Event_It)) {
+		if (!findJSONNode(Payload_It->value, "event", &Event_It)) {
 			XLOGD_ERROR("parse msgPayload ERR: reason=EventTagMissing\n");
 			return false;
 		}
@@ -175,9 +250,9 @@ bool Voice_send_msg_to_server(const char *msg)
    		curl_easy_cleanup(curl);
    		return true;
 	}
-        else
-        {
-                return false;
-        }
+	else
+	{
+		return false;
+	}
 
 }

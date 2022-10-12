@@ -176,6 +176,10 @@ namespace WPEFramework {
             vta.curlCmdSendOnRcvMsg(message);
 			avs_server_msg(message.c_str(), (unsigned long)message.length());
 		}
+        key = "\"namespace\":\"Alexa.ApiGateway\",\"name\":\"SetGateway\"";
+	if(std::string::npos!=message.find(key,0) ){
+		set_avs_gateway(message.c_str());
+	}
     }
 
     void ThunderInputManager::NotifyDialogUXStateChanged(DialogUXState newState)

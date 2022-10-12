@@ -23,6 +23,7 @@
 
 #pragma once
 #include "../avs_sdt/avs_sdt.h"
+#include "../AVS.h"
 #include <VoiceToApps/VoiceToApps.h>
 #include <VoiceToApps/VideoSkillInterface.h>
 #include <rdkx_logger.h>
