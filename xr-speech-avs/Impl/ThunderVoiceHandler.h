@@ -28,9 +28,9 @@
 
 #include <Audio/MicrophoneInterface.h>
 
-#include <AVS/SampleApp/InteractionManager.h>
+#include <acsdk/Sample/InteractionManager/InteractionManager.h>
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
-#include <SmartScreen/SampleApp/GUI/GUIManager.h>
+#include <IPCServerSampleApp/GUI/GUIManager.h>
 #endif
 
 #include <mutex>
@@ -91,23 +91,23 @@ namespace WPEFramework {
     };
 
     template <>
-    inline void InteractionHandler<alexaClientSDK::sampleApp::InteractionManager>::HoldToTalk()
+    inline void InteractionHandler<alexaClientSDK::sampleApplications::common::InteractionManager>::HoldToTalk()
     {
         if (m_interactionManager) {
             m_interactionManager->holdToggled();
         }
     }
-
+/*
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
     template <>
-    inline void InteractionHandler<alexaSmartScreenSDK::sampleApp::gui::GUIManager>::HoldToTalk()
+    inline void InteractionHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>::HoldToTalk()
     {
         if (m_interactionManager) {
-            m_interactionManager->handleHoldToTalk();
+            m_interactionManager->holdToggled();
         }
     }
 #endif
-
+*/
     // This class provides the audio input from Thunder
     template <typename MANAGER>
     class ThunderVoiceHandler : public alexaClientSDK::applicationUtilities::resources::audio::MicrophoneInterface {

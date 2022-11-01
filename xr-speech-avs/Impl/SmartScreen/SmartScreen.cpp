@@ -30,6 +30,8 @@
 #include "ThunderLogger.h"
 #include "ThunderVoiceHandler.h"
 
+#include <acsdkAudioInputStream/AudioInputStreamFactory.h>
+#include <acsdkAudioInputStream/CompatibleAudioFormat.h>
 #include <acsdkAlerts/Storage/SQLiteAlertStorage.h>
 #include <acsdkBluetooth/BasicDeviceConnectionRule.h>
 #include <acsdkEqualizerImplementations/MiscDBEqualizerStorage.h>
@@ -42,6 +44,7 @@
 #include <AVSCommon/AVS/Initialization/AlexaClientSDKInit.h>
 #include <AVSCommon/AVS/Initialization/InitializationParametersBuilder.h>
 #include <AVSCommon/SDKInterfaces/Storage/MiscStorageInterface.h>
+#include <AVSCommon/Utils/LibcurlUtils/HttpPost.h>
 #include <AVSCommon/Utils/LibcurlUtils/HTTPContentFetcherFactory.h>
 #include <AVSCommon/Utils/LibcurlUtils/HttpPut.h>
 #include <AVSCommon/Utils/LibcurlUtils/LibcurlHTTP2ConnectionFactory.h>
@@ -52,21 +55,53 @@
 #include <AVSGatewayManager/Storage/AVSGatewayManagerStorage.h>
 #include <Audio/AudioFactory.h>
 #include <CapabilitiesDelegate/Storage/SQLiteCapabilitiesDelegateStorage.h>
-#include <CBLAuthDelegate/CBLAuthDelegate.h>
-#include <CBLAuthDelegate/SQLiteCBLAuthDelegateStorage.h>
+//#include <CBLAuthDelegate/CBLAuthDelegate.h>
+//#include <CBLAuthDelegate/SQLiteCBLAuthDelegateStorage.h>
 #include <Communication/WebSocketServer.h>
 #include <ContextManager/ContextManager.h>
 #include <Settings/Storage/SQLiteDeviceSettingStorage.h>
 #include <SQLiteStorage/SQLiteMiscStorage.h>
 #include <SynchronizeStateSender/SynchronizeStateSenderFactory.h>
 
-#include <AVS/SampleApp/GuiRenderer.h>
-#include <SmartScreen/SampleApp/ExternalCapabilitiesBuilder.h>
-#include <SmartScreen/SampleApp/JsonUIManager.h>
-#include <SmartScreen/SampleApp/LocaleAssetsManager.h>
-#include <SmartScreen/SampleApp/SampleApplicationComponent.h>
-#include <SmartScreen/SampleApp/SampleEqualizerModeController.h>
-#include <SmartScreen/SampleApp/SmartScreenCaptionPresenter.h>
+#include <SampleApp/GuiRenderer.h>
+#include <IPCServerSampleApp/ExternalCapabilitiesBuilder.h>
+//#include <SmartScreen/SampleApp/JsonUIManager.h>
+#include <IPCServerSampleApp/LocaleAssetsManager.h>
+#include <IPCServerSampleApp/SampleApplicationComponent.h>
+#include <IPCServerSampleApp/SampleEqualizerModeController.h>
+#include <IPCServerSampleApp/SmartScreenCaptionPresenter.h>
+
+#include <IPCServerSampleApp/AlexaPresentation/APLRuntimeInterfaceImpl.h>
+#include <IPCServerSampleApp/AlexaPresentation/APLRuntimePresentationAdapter.h>
+#include <IPCServerSampleApp/GUI/TemplateRuntimePresentationAdapterBridge.h>
+
+#include <acsdkAuthorization/AuthorizationManager.h>
+#include <acsdkAuthorization/LWA/LWAAuthorizationAdapter.h>
+#include <acsdkAuthorization/LWA/LWAAuthorizationStorage.h>
+#include <acsdkAuthorizationInterfaces/AuthorizationManagerInterface.h>
+#include <acsdkSampleApplicationCBLAuthRequester/SampleApplicationCBLAuthRequester.h>
+
+#include <acsdk/SDKClient/SDKClientBuilder.h>
+#include <DefaultClient/DefaultClientBuilder.h>
+
+#include <acsdk/AlexaPresentationFeatureClient/AlexaPresentationFeatureClientBuilder.h>
+#include <acsdk/PresentationOrchestratorFeatureClient/PresentationOrchestratorFeatureClientBuilder.h>
+#include <acsdk/VisualCharacteristicsFeatureClient/VisualCharacteristicsFeatureClientBuilder.h>
+#include <acsdk/VisualStateTrackerFeatureClient/VisualStateTrackerFeatureClientBuilder.h>
+#include <InterruptModel/config/InterruptModelConfiguration.h>
+
+//#define ENABLE_VIDEO_CONTROLLERS
+//#define ENABLE_CAPTIONS
+
+
+#ifdef ENABLE_VIDEO_CONTROLLERS
+#include <acsdk/Sample/Endpoint/EndpointCapabilitiesBuilder.h>
+#endif
+
+
+#ifdef INPUT_CONTROLLER
+#include <acsdk/Sample/Endpoint/InputControllerEndpointCapabilitiesBuilder.h>
+#endif
 
 #include <cctype>
 #include <fstream>
@@ -74,6 +109,43 @@
 namespace WPEFramework {
 
     using namespace alexaClientSDK;
+
+
+	#ifdef ENABLE_VIDEO_CONTROLLERS
+	// Note: The video endpoint is a virtual endpoint for enabling Video capabilities like AlexaLauncher,
+	// AlexaKeypadController, AlexaPlaybackController, AlexaSeekController, AlexaVideoRecorder, AlexaChannelController,
+	// AlexaRecordController and AlexaRemoteVideoPlayer.
+
+	/// The derived endpoint Id used in endpoint creation.
+	static const char VIDEO_ENDPOINT_DERIVED_ENDPOINT_ID[] = "Video";
+
+	/// The description of the endpoint.
+	static const char VIDEO_ENDPOINT_DESCRIPTION[] = "Sample Video Description";
+
+	/// The friendly name of the video endpoint. This is used in utterance.
+	static const char VIDEO_ENDPOINT_FRIENDLY_NAME[] = "Video";
+
+	/// The manufacturer of video endpoint.
+	static const char VIDEO_ENDPOINT_MANUFACTURER_NAME[] = "Sample Manufacturer";
+
+	/// The display category of the video endpoint.
+	static const std::vector<std::string> VIDEO_ENDPOINT_DISPLAYCATEGORY({"OTHER"});
+
+	/// The model of the video endpoint.
+	static const char VIDEO_ENDPOINT_ADDITIONAL_ATTRIBUTE_MODEL[] = "Model1";
+
+	/// Serial number of the video endpoint.
+	static const char VIDEO_ENDPOINT_ADDITIONAL_ATTRIBUTE_SERIAL_NUMBER[] = "123456789";
+
+	/// Firmware version number of the video endpoint.
+	static const char VIDEO_ENDPOINT_ADDITIONAL_ATTRIBUTE_FIRMWARE_VERSION[] = "1.0";
+
+	/// Software Version number of the video endpoint.
+	static const char VIDEO_ENDPOINT_ADDITIONAL_ATTRIBUTE_SOFTWARE_VERSION[] = "1.0";
+
+	/// The custom identifier of the video endpoint.
+	static const char VIDEO_ENDPOINT_ADDITIONAL_ATTRIBUTE_CUSTOM_IDENTIFIER[] = "IPCServerSampleApp";
+	#endif  // ENABLE_VIDEO_CONTROLLERS
 
     // Alexa Client Config keys
     static const std::string SAMPLE_APP_CONFIG_KEY("sampleApp");
@@ -92,14 +164,25 @@ namespace WPEFramework {
     static const std::string DEFAULT_CONTENT_CACHE_MAX_SIZE("50");
     static const std::string MAX_NUMBER_OF_CONCURRENT_DOWNLOAD_CONFIGURATION_KEY = "maxNumberOfConcurrentDownloads";
     static const int DEFAULT_MAX_NUMBER_OF_CONCURRENT_DOWNLOAD = 5;
-     
+    
+	/// Misc Storage app component name.
+    static const std::string MISC_STORAGE_APP_COMPONENT_NAME("IPCServerSampleApp");
+
+	/// Misc Storage APL table name.
+	static const std::string MISC_STORAGE_APL_TABLE_NAME("APL");
+
+	/// Storage key name for APLMaxVersion entry.
+	static const std::string APL_MAX_VERSION_DB_KEY("APLMaxVersion");
+	
+	/// The amount of audio data to keep in the ring buffer.
+    static const std::chrono::seconds AMOUNT_OF_AUDIO_DATA_IN_BUFFER = std::chrono::seconds(15);
     
     // Share Data stream Configuraiton
     static const size_t MAX_READERS = 10;
     static const size_t WORD_SIZE = 2;
     static const unsigned int SAMPLE_RATE_HZ = 16000;
     static const unsigned int NUM_CHANNELS = 1;
-    static const std::chrono::seconds AMOUNT_OF_AUDIO_DATA_IN_BUFFER = std::chrono::seconds(15);
+    //static const std::chrono::seconds AMOUNT_OF_AUDIO_DATA_IN_BUFFER = std::chrono::seconds(15);
     static const size_t BUFFER_SIZE_IN_SAMPLES = (SAMPLE_RATE_HZ)*AMOUNT_OF_AUDIO_DATA_IN_BUFFER.count();
 
     // smart screein
@@ -149,7 +232,7 @@ namespace WPEFramework {
 		
 	XLOGD_DEBUG(" AVS Init....");
 	
-    using namespace alexaSmartScreenSDK::sampleApp; 
+    using namespace alexaClientSDK::sampleApplications::ipcServerSampleApp; 
     using namespace alexaClientSDK::avsCommon::utils::mediaPlayer;
     using namespace alexaClientSDK::avsCommon::sdkInterfaces;   
     
@@ -169,6 +252,11 @@ namespace WPEFramework {
         }
         jsonConfig->push_back(ssConfig);
 
+    bool enableDucking = true;
+
+    // Add the InterruptModel Configuration.
+    jsonConfig->push_back(afml::interruptModel::InterruptModelConfiguration::getConfig(enableDucking));
+	
     auto avsBuilder = alexaClientSDK::avsCommon::avs::initialization::InitializationParametersBuilder::create();
     avsBuilder->withJsonStreams(jsonConfig);
     if (!avsBuilder) {
@@ -184,8 +272,13 @@ namespace WPEFramework {
         std::shared_ptr<avsCommon::sdkInterfaces::LocaleAssetsManagerInterface>,
         std::shared_ptr<avsCommon::utils::configuration::ConfigurationNode>,
         std::shared_ptr<avsCommon::utils::DeviceInfo>,
-        std::shared_ptr<registrationManager::CustomerDataManager>,
-        std::shared_ptr<avsCommon::utils::metrics::MetricRecorderInterface>>::create(avsAppComponent);
+        std::shared_ptr<alexaClientSDK::registrationManager::CustomerDataManagerInterface>,
+        std::shared_ptr<avsCommon::utils::metrics::MetricRecorderInterface>,
+		std::shared_ptr<cryptoInterfaces::CryptoFactoryInterface>,
+		std::shared_ptr<cryptoInterfaces::KeyStoreInterface>>::create(avsAppComponent);
+		
+	auto metricRecorder = avsAppFactory->get<std::shared_ptr<avsCommon::utils::metrics::MetricRecorderInterface>>();
+	
     m_sdkInit = avsAppFactory->get<std::shared_ptr<avsCommon::avs::initialization::AlexaClientSDKInit>>();
     if (!m_sdkInit) {
         XLOGD_ERROR("Failed to get SDKInit!");
@@ -203,6 +296,18 @@ namespace WPEFramework {
      std::shared_ptr<alexaClientSDK::storage::sqliteStorage::SQLiteMiscStorage> miscStorage =
          alexaClientSDK::storage::sqliteStorage::SQLiteMiscStorage::create(appConfig);
 
+    if (!miscStorage->isOpened() && !miscStorage->open()) {
+        XLOGD_ERROR("openStorage : Couldn't open misc database. Creating.");
+
+        if (!miscStorage->createDatabase()) {
+            XLOGD_ERROR("openStorageFailed: Could not create misc database.");
+            return false;
+        }
+    }
+	
+	std::shared_ptr<defaultClient::EqualizerRuntimeSetup> equalizerRuntimeSetup =
+        std::make_shared<defaultClient::EqualizerRuntimeSetup>(false);
+
     bool equalizerEnabled = false;
 
     auto speakerInterface = createApplicationMediaPlayer(httpFactory, false, "SpeakMediaPlayer");
@@ -211,7 +316,7 @@ namespace WPEFramework {
         return false;
     }
     m_speakMediaPlayer = speakerInterface->mediaPlayer;
-    int poolSize;
+    int poolSize = AUDIO_MEDIAPLAYER_POOL_SIZE_DEFAULT;
     config.getInt(AUDIO_MEDIAPLAYER_POOL_SIZE_KEY, &poolSize, AUDIO_MEDIAPLAYER_POOL_SIZE_DEFAULT);
     std::vector<std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerInterface>> audioDevices;
     for (int index = 0; index < poolSize; index++) {
@@ -224,6 +329,7 @@ namespace WPEFramework {
         }
         m_audioMediaPlayerPool.push_back(audioMediaInterfaces->mediaPlayer);
         audioDevices.push_back(audioMediaInterfaces->speaker);
+		
     }
 
     avsCommon::utils::Optional<avsCommon::utils::mediaPlayer::Fingerprint> fingerprint =
@@ -275,22 +381,21 @@ namespace WPEFramework {
         return false;
     }
     m_systemSoundMediaPlayer = appSystemAudioInterface->mediaPlayer;
-
-
+	
     auto appAudioFactory = std::make_shared<alexaClientSDK::applicationUtilities::resources::audio::AudioFactory>();
     auto alertStorage =
-        alexaClientSDK::acsdkAlerts::storage::SQLiteAlertStorage::create(appConfig, appAudioFactory->alerts());
+        alexaClientSDK::acsdkAlerts::storage::SQLiteAlertStorage::create(appConfig, appAudioFactory->alerts(), metricRecorder);
     auto appMsgStorage = alexaClientSDK::certifiedSender::SQLiteMessageStorage::create(appConfig);
     auto appNotifStorage = alexaClientSDK::acsdkNotifications::SQLiteNotificationsStorage::create(appConfig);
     
     auto appDevSettingStorage = alexaClientSDK::settings::storage::SQLiteDeviceSettingStorage::create(appConfig);
     
-    auto appLocaleManager = avsAppFactory->get<std::shared_ptr<LocaleAssetsManagerInterface>>();
+    auto appLocaleManager = avsAppFactory->get<std::shared_ptr<avsCommon::sdkInterfaces::LocaleAssetsManagerInterface>>();
     if (!appLocaleManager) {
         XLOGD_ERROR("Failed to create Locale Assets Manager!");
         return false;
     }
-    
+    	
     std::string APLVersion;
     std::string websocketInterface;
     appConfig.getString(WEBSOCKET_INTERFACE_KEY, &websocketInterface, DEFAULT_WEBSOCKET_INTERFACE);
@@ -300,7 +405,7 @@ namespace WPEFramework {
 #ifdef UWP_BUILD
     auto webSocketServer = std::make_shared<NullSocketServer>();
 #else
-    auto webSocketServer = std::make_shared<alexaSmartScreenSDK::communication::WebSocketServer>(websocketInterface, websocketPortNumber);
+    auto webSocketServer = std::make_shared<communication::WebSocketServer>(websocketInterface, websocketPortNumber);
 #ifdef ENABLE_WEBSOCKET_SSL
     std::string sslCaFile;
     appConfig.getString(WEBSOCKET_CERTIFICATE_AUTHORITY, &sslCaFile);
@@ -315,16 +420,33 @@ namespace WPEFramework {
 
 #endif  // UWP_BUILD
 
-    auto appCustDataManager = avsAppFactory->get<std::shared_ptr<registrationManager::CustomerDataManager>>();
+    auto appCustDataManager = avsAppFactory->get<std::shared_ptr<alexaClientSDK::registrationManager::CustomerDataManagerInterface>>();
     if (!appCustDataManager) {
         XLOGD_ERROR("Failed to get CustomerDataManager!");
         return false;
     }
-     m_guiClient = gui::GUIClient::create(webSocketServer, miscStorage, appCustDataManager);
+	
+    m_activityEventNotifier = gui::GUIActivityEventNotifier::create();
+    auto ipcVersionManager = std::make_shared<ipc::IPCVersionManager>();
+
+    /*
+     * Creating the deviceInfo object
+     */
+    auto appDevInfo = avsAppFactory->get<std::shared_ptr<avsCommon::utils::DeviceInfo>>();
+    if (!appDevInfo) {
+        XLOGD_ERROR("Creation of DeviceInfo failed!");
+        return false;
+    }
+		
+     m_guiClient = gui::GUIClient::create(webSocketServer, appCustDataManager, ipcVersionManager, appDevInfo);
     if (!m_guiClient) {
         XLOGD_ERROR("Creation of GUIClient failed!");
         return false;
     }
+	
+	// Initialize the IPC router
+    m_guiClient->initIPCRouter();
+	
     std::string cachePeriodInSeconds;
     std::string maxCacheSize;
 
@@ -339,6 +461,7 @@ namespace WPEFramework {
         std::stol(maxCacheSize),
         miscStorage,
         appCustDataManager);
+			
     int maxConcDwls;
     appConfig.getInt(
         MAX_NUMBER_OF_CONCURRENT_DOWNLOAD_CONFIGURATION_KEY,
@@ -350,33 +473,98 @@ namespace WPEFramework {
         XLOGD_ERROR("Invalid values for maxConcDwls");
     }
     auto aplParams = AplClientBridgeParameter{maxConcDwls};
-    auto aplClientBridge = AplClientBridge::create(appContDwlManager, m_guiClient, aplParams);
-    m_guiClient->setAplClientBridge(aplClientBridge);
+    m_aplClientBridge = AplClientBridge::create(appContDwlManager, m_guiClient, aplParams);
+	
+	if(!m_aplClientBridge)
+	{
+		XLOGD_ERROR("aplclient bridge created!");
+        return false;
+	}
+	
+	APLVersion = m_aplClientBridge->getMaxAPLVersion();
 
-    
-    auto captionPresenter = std::make_shared<alexaSmartScreenSDK::sampleApp::SmartScreenCaptionPresenter>(m_guiClient);
-
-    auto appDevInfo = avsAppFactory->get<std::shared_ptr<avsCommon::utils::DeviceInfo>>();
-    if (!appDevInfo) {
-        XLOGD_ERROR("Creation of DeviceInfo failed!");
+    bool aplTableExists = false;
+    if (!miscStorage->tableExists(MISC_STORAGE_APP_COMPONENT_NAME, MISC_STORAGE_APL_TABLE_NAME, &aplTableExists)) {
+        XLOGD_ERROR("Could not get apl table information from misc database.");
         return false;
     }
 
-    auto appUI = std::make_shared<alexaSmartScreenSDK::sampleApp::JsonUIManager>(
-        std::static_pointer_cast<alexaSmartScreenSDK::smartScreenSDKInterfaces::GUIClientInterface>(m_guiClient),
-        appDevInfo);
-    m_guiClient->setObserver(appUI);
-    APLVersion = m_guiClient->getMaxAPLVersion();
+    if (!aplTableExists) {
+        XLOGD_ERROR("apl table doesn't exist");
+        if (!miscStorage->createTable(
+                MISC_STORAGE_APP_COMPONENT_NAME,
+                MISC_STORAGE_APL_TABLE_NAME,
+                avsCommon::sdkInterfaces::storage::MiscStorageInterface::KeyType::STRING_KEY,
+                avsCommon::sdkInterfaces::storage::MiscStorageInterface::ValueType::STRING_VALUE)) {
+            XLOGD_ERROR("openStorageFailed reason Could not create table, table: %d, component %d",MISC_STORAGE_APL_TABLE_NAME, MISC_STORAGE_APP_COMPONENT_NAME);
+            return false;
+        }
+    }
+
+    std::string APLDBVersion;
+    if (!miscStorage->get(
+            MISC_STORAGE_APP_COMPONENT_NAME, MISC_STORAGE_APL_TABLE_NAME, APL_MAX_VERSION_DB_KEY, &APLDBVersion)) {
+        XLOGD_ERROR("getAPLMaxVersionFromStorageFailed reason : storage failure");
+    }
+    //XLOGD_ERROR("APLDBVersion %s", APLDBVersion.c_str());
+    if (APLDBVersion.empty()) {
+        XLOGD_ERROR("no APL version saved reason: couldn't find saved APLDBVersion");
+    }
+
+    bool aplVersionChanged = false;
+    if (APLVersion != APLDBVersion) {
+        // Empty value does not constitute version change, and should not result in app reset.
+        if (!APLDBVersion.empty()) {
+            aplVersionChanged = true;
+        }
+        if (!miscStorage->put(
+                MISC_STORAGE_APP_COMPONENT_NAME, MISC_STORAGE_APL_TABLE_NAME, APL_MAX_VERSION_DB_KEY, APLVersion)) {
+            XLOGD_ERROR("saveAPLMaxVersionInStorage : Could not set new value");
+        } else {
+            XLOGD_DEBUG("saveAPLMaxVersionInStorage : Succeeded");
+        }
+    }
+
+    m_guiClient->setAplClientBridge(m_aplClientBridge, aplVersionChanged);
+    //m_guiClient->setAplClientBridge(aplClientBridge);
+	m_alexaCaptionIPCHandler = ipc::AlexaCaptionsHandler::create(m_guiClient->getIPCRouter(), miscStorage);
+	
+    auto captionPresenter = std::make_shared<alexaClientSDK::sampleApplications::ipcServerSampleApp::SmartScreenCaptionPresenter>(m_alexaCaptionIPCHandler);
+	
+	// Creating the UI component that observes various components and prints to the console accordingly.
+    auto appUI = alexaClientSDK::sampleApplications::common::UIManager::create(appLocaleManager, appDevInfo);
+    if (!appUI) {
+        XLOGD_ERROR("Failed to get UIManager!");
+        return false;
+    }
     
+	appUI->setUIAuthNotifier(m_guiClient);
+    appUI->setUIStateAggregator(m_guiClient);
+
+    auto cblAuthRequester = acsdkSampleApplicationCBLAuthRequester::SampleApplicationCBLAuthRequester::
+        createCBLAuthorizationObserverInterface(appUI);
+    if (!cblAuthRequester) {
+        XLOGD_ERROR("Failed to initialize CBLAuthRequester");
+        return false;
+    }
+
+    std::static_pointer_cast<acsdkSampleApplicationCBLAuthRequester::SampleApplicationCBLAuthRequester>(
+        cblAuthRequester)
+        ->setUIAuthNotifier(m_guiClient);
+		
     alexaClientSDK::avsCommon::utils::uuidGeneration::setSalt(
         appDevInfo->getClientId() + appDevInfo->getDeviceSerialNumber());
     
-    auto appAuthDelStorage = authorization::cblAuthDelegate::SQLiteCBLAuthDelegateStorage::create(appConfig);
-    std::shared_ptr<avsCommon::sdkInterfaces::AuthDelegateInterface> delAuth =
-        authorization::cblAuthDelegate::CBLAuthDelegate::create(
-            appConfig, appCustDataManager, std::move(appAuthDelStorage), appUI, nullptr, appDevInfo);
-
-    if (!delAuth) {
+	std::shared_ptr<avsCommon::sdkInterfaces::AuthDelegateInterface> delAuth;
+	m_authManager = acsdkAuthorization::AuthorizationManager::create(miscStorage, appCustDataManager);
+    if (!m_authManager) {
+        XLOGD_ERROR("Failed to create AuthorizationManager!");
+        return false;
+    }
+	
+	m_shutdownRequiredList.push_back(m_authManager);
+    delAuth = m_authManager;
+	if (!delAuth) {
         XLOGD_ERROR("Creation of AuthDelegate failed!");
         return false;
     }
@@ -403,7 +591,7 @@ namespace WPEFramework {
         return false;
     }
     
-    auto appCtxtManager = avsAppFactory->get<std::shared_ptr<ContextManagerInterface>>();
+    auto appCtxtManager = avsAppFactory->get<std::shared_ptr<avsCommon::sdkInterfaces::ContextManagerInterface>>();
     if (!appCtxtManager) {
         XLOGD_ERROR("Creation of ContextManager failed.");
         return false;
@@ -414,7 +602,7 @@ namespace WPEFramework {
         return false;
     }
     auto appGWManager =
-        avsGatewayManager::AVSGatewayManager::create(std::move(appGWMStorage), appCustDataManager, appConfig);
+        avsGatewayManager::AVSGatewayManager::create(std::move(appGWMStorage), appCustDataManager, appConfig, delAuth);
     if (!appGWManager) {
         XLOGD_ERROR("Creation of AVSGatewayManager failed");
         return false;
@@ -439,54 +627,82 @@ namespace WPEFramework {
         nullptr,
         nullptr);
     
-    size_t bufferSize = alexaClientSDK::avsCommon::avs::AudioInputStream::calculateBufferSize(
-        BUFFER_SIZE_IN_SAMPLES, WORD_SIZE, MAX_READERS);
-    auto tmpBuffer = std::make_shared<alexaClientSDK::avsCommon::avs::AudioInputStream::Buffer>(bufferSize);
+	
+	std::shared_ptr<alexaClientSDK::avsCommon::utils::AudioFormat> compatibleAudioFormat =
+	    alexaClientSDK::acsdkAudioInputStream::CompatibleAudioFormat::getCompatibleAudioFormat();
+
+    compatibleAudioFormat->dataSigned = false;	
+		
     std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream> sharedDataStream =
-        alexaClientSDK::avsCommon::avs::AudioInputStream::create(tmpBuffer, WORD_SIZE, MAX_READERS);
+        alexaClientSDK::acsdkAudioInputStream::AudioInputStreamFactory::createAudioInputStream(compatibleAudioFormat, WORD_SIZE, MAX_READERS, AMOUNT_OF_AUDIO_DATA_IN_BUFFER);
     if (!sharedDataStream) {
         XLOGD_ERROR("Failed to create shared data stream!");
         return false;
     }
     
+    auto aplRuntimeInterface = APLRuntimeInterfaceImpl::create(m_aplClientBridge);
+    if (!aplRuntimeInterface) {
+        XLOGD_ERROR("Failed to create APLRuntimeInterface!");
+        return false;
+    }
 
-    alexaClientSDK::avsCommon::utils::AudioFormat appAudioFromat;
-    appAudioFromat.sampleRateHz = SAMPLE_RATE_HZ;
-    appAudioFromat.sampleSizeInBits = WORD_SIZE * CHAR_BIT;
-    appAudioFromat.numChannels = NUM_CHANNELS;
-    appAudioFromat.endianness = alexaClientSDK::avsCommon::utils::AudioFormat::Endianness::LITTLE;
-    appAudioFromat.encoding = alexaClientSDK::avsCommon::utils::AudioFormat::Encoding::LPCM;
-    appAudioFromat.dataSigned = false;
-    
-    
-    alexaClientSDK::capabilityAgents::aip::AudioProvider appTapAudioProv(
-        sharedDataStream,
-        appAudioFromat,
-        alexaClientSDK::capabilityAgents::aip::ASRProfile::NEAR_FIELD,
-        true,
-        true,
-        true);
-    
-    alexaClientSDK::capabilityAgents::aip::AudioProvider appHoldAudioProv(
-        sharedDataStream,
-        appAudioFromat,
-        alexaClientSDK::capabilityAgents::aip::ASRProfile::CLOSE_TALK,
-        false,
-        true,
-        false);
-        
+    auto aplRuntimePresentationAdapter =
+        APLRuntimePresentationAdapter::create(aplRuntimeInterface, m_activityEventNotifier);
+
+    if (!aplRuntimePresentationAdapter) {
+        XLOGD_ERROR("Failed to create APLRuntimePresentationAdapter!");
+        return false;
+    }
+
+    auto templateRuntimePresentationAdapter = sampleApplications::common::TemplateRuntimePresentationAdapter::create();
+
+    if (!templateRuntimePresentationAdapter) {
+        XLOGD_ERROR("Failed to create TemplateRuntimePresentationAdapter!");
+        return false;
+    }
+
+    auto templateRuntimePresentationAdapterBridge =
+        gui::TemplateRuntimePresentationAdapterBridge::create(templateRuntimePresentationAdapter);
+
+    if (!templateRuntimePresentationAdapterBridge) {
+        XLOGD_ERROR("Failed to create TemplateRuntimePresentationAdapterBridge!");
+        return false;
+    }
+
+    m_templateRuntimeIPCHandler =
+        ipc::TemplateRuntimeHandler::create(m_guiClient->getIPCRouter(), templateRuntimePresentationAdapterBridge);
+
+    templateRuntimePresentationAdapter->addTemplateRuntimePresentationAdapterObserver(m_templateRuntimeIPCHandler);
+    templateRuntimePresentationAdapter->addTemplateRuntimePresentationAdapterObserver(m_aplClientBridge);
+	
+      /*
+         * Creating each of the audio providers. An audio provider is a simple package of data consisting of the stream
+         * of audio data, as well as metadata about the stream. For each of the three audio providers created here, the same
+         * stream is used since this sample application will only have one microphone.
+         */
+
+        // Creating tap to talk audio provider
+        alexaClientSDK::capabilityAgents::aip::AudioProvider tapToTalkAudioProvider =
+            alexaClientSDK::capabilityAgents::aip::AudioProvider::AudioProvider::TapAudioProvider(
+                sharedDataStream, *compatibleAudioFormat);
+
+        // Creating hold to talk audio provider
+        alexaClientSDK::capabilityAgents::aip::AudioProvider holdToTalkAudioProvider =
+            alexaClientSDK::capabilityAgents::aip::AudioProvider::AudioProvider::HoldAudioProvider(
+                sharedDataStream, *compatibleAudioFormat); 
+ 
     auto appMetrics = avsAppFactory->get<std::shared_ptr<avsCommon::utils::metrics::MetricRecorderInterface>>();
     
-    
+    auto cryptoFactory = avsAppFactory->get<std::shared_ptr<cryptoInterfaces::CryptoFactoryInterface>>();
         // Audio input
         std::shared_ptr<applicationUtilities::resources::audio::MicrophoneInterface> aspInput = nullptr;
 
-    aspInputInteractionHandler = InteractionHandler<alexaSmartScreenSDK::sampleApp::gui::GUIManager>::Create();
+    aspInputInteractionHandler = InteractionHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>::Create();
         if (!aspInputInteractionHandler) {
             XLOGD_ERROR("Failed to create aspInputInteractionHandler");
             return false;
         }
-        m_thunderVoiceHandler = ThunderVoiceHandler<alexaSmartScreenSDK::sampleApp::gui::GUIManager>::create(sharedDataStream, appAudioFromat);
+        m_thunderVoiceHandler = ThunderVoiceHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>::create(sharedDataStream, *compatibleAudioFormat);
         aspInput = m_thunderVoiceHandler;
         aspInput->startStreamingMicrophoneData();
 
@@ -501,27 +717,19 @@ namespace WPEFramework {
       appWakeAudioProv(capabilityAgents::aip::AudioProvider::null());
       
 	  
-    m_guiManager = alexaSmartScreenSDK::sampleApp::gui::GUIManager::create(
-        m_guiClient,
-#ifdef ENABLE_PCC
-        phoneCaller,
-#endif
-        appHoldAudioProv,
-        appTapAudioProv,
-        aspInput,
-        alexaClientSDK::capabilityAgents::aip::AudioProvider::null());
+        
+     /*
+     * Creating the various feature clients which will add all the features that are used by the application.
+     * The FeatureClientBuilder will glue them all together and build a single client which can access them
+     */
+    alexaClientSDK::sdkClient::SDKClientBuilder sdkClientBuilder;
 
-        if (aspInputInteractionHandler) {
-            // register interactions
-            if (!aspInputInteractionHandler->Initialize(m_guiManager)) {
-                XLOGD_ERROR("Failed to initialize aspInputInteractionHandle");
-                return false;
-            }
-        }
-        
-        
+    /*
+     * Creating the DefaultClient builder - this client builds most of the core functionality required by the
+     * application
+     */       
     
-    std::shared_ptr<alexaSmartScreenSDK::smartScreenClient::SmartScreenClient> client = alexaSmartScreenSDK::smartScreenClient::SmartScreenClient::create(
+    auto defaultClientBuilder = defaultClient::DefaultClientBuilder::create(
         appDevInfo,
         appCustDataManager,
         m_externalMusicProviderMediaPlayersMap,
@@ -554,6 +762,7 @@ namespace WPEFramework {
         {appUI},
         {appUI},
         std::move(appICMonitor),
+		true,
         m_capabilitiesDelegate,
         appCtxtManager,
         appHttpTransport,
@@ -569,32 +778,236 @@ namespace WPEFramework {
         nullptr,
         nullptr,
         std::make_shared<ExternalCapabilitiesBuilder>(appDevInfo),
-        std::make_shared<alexaClientSDK::capabilityAgents::speakerManager::DefaultChannelVolumeFactory>(),
+        speakerManager::createChannelVolumeFactory(),
         true,
         std::make_shared<alexaClientSDK::acl::MessageRouterFactory>(),
         nullptr,
         capabilityAgents::aip::AudioProvider::null(),
-        m_guiManager,
-        APLVersion);
-    if (!client) {
-        XLOGD_ERROR("Failed to create default SDK client!");
+        cryptoFactory); //nullptr for cryptofactory
+    if (!defaultClientBuilder) {
+        XLOGD_ERROR("Failed to create default client builder!");
+        return false;
+    }
+	
+    sdkClientBuilder.withFeature(std::move(defaultClientBuilder));
+
+    /**
+     * Creating the VisualCharacteristicsFeatureClientBuilder, this will add visual characteristics features to the
+     * application
+     */
+    auto visualCharacteristicsFeatureBuilder = featureClient::VisualCharacteristicsFeatureClientBuilder::create();
+    if (!visualCharacteristicsFeatureBuilder) {
+        XLOGD_ERROR("Failed to create visual characteristics client builder!");
+        return false;
+    }
+    sdkClientBuilder.withFeature(std::move(visualCharacteristicsFeatureBuilder));
+
+    /**
+     * Creating the VisualStateTrackerFeatureClientBuilder, this will add visual state tracking features to the
+     * application
+     */
+    auto visualStateTrackerFeatureBuilder = featureClient::VisualStateTrackerFeatureClientBuilder::create();
+    if (!visualStateTrackerFeatureBuilder) {
+        XLOGD_ERROR("Failed to create visual state tracker client builder!");
+        return false;
+    }
+    sdkClientBuilder.withFeature(std::move(visualStateTrackerFeatureBuilder));
+
+    /**
+     * Creating the PresentationOrchestratorFeatureClientBuilder, this will add presentation orchestrator features to
+     * the application
+     */
+    auto presentationOrchestratorFeatureBuilder = featureClient::PresentationOrchestratorFeatureClientBuilder::create();
+    if (!presentationOrchestratorFeatureBuilder) {
+        XLOGD_ERROR("Failed to create presentation orchestrator client builder!");
+        return false;
+    }
+    sdkClientBuilder.withFeature(std::move(presentationOrchestratorFeatureBuilder));
+
+    /**
+     * Creating the AlexaPresentationFeatureClientBuilder, this will add APL features to the application
+     */
+    auto alexaPresentationFeatureBuilder =
+        featureClient::AlexaPresentationFeatureClientBuilder::create(APLVersion, aplRuntimePresentationAdapter);
+    if (!alexaPresentationFeatureBuilder) {
+        XLOGD_ERROR("Failed to create alexa presentation client builder!");
+        return false;
+    }
+    sdkClientBuilder.withFeature(std::move(alexaPresentationFeatureBuilder));
+	
+	m_clientRegistry = sdkClientBuilder.build();
+    if (!m_clientRegistry) {
+        XLOGD_ERROR("Failed to build SDK Client!");
         return false;
     }
 
-    client->addSpeakerManagerObserver(appUI);
-    client->addNotificationsObserver(appUI);
-    client->addTemplateRuntimeObserver(m_guiManager);
-    client->addAlexaPresentationObserver(m_guiManager);
-    client->addAlexaDialogStateObserver(m_guiManager);
-    client->addAudioPlayerObserver(m_guiManager);
-    client->addAudioPlayerObserver(aplClientBridge);
-    client->addCallStateObserver(m_guiManager);
-    client->addFocusManagersObserver(m_guiManager);
-    client->addAudioInputProcessorObserver(m_guiManager);
-    m_guiManager->setClient(client);
+    m_defaultClient = m_clientRegistry->get<defaultClient::DefaultClient>();
+    if (!m_defaultClient) {
+        XLOGD_ERROR("Failed to retrieve default SDK client!");
+        return false;
+    }
+
+    auto poFeatureClient = m_clientRegistry->get<featureClient::PresentationOrchestratorFeatureClient>();
+    if (!poFeatureClient) {
+        XLOGD_ERROR("Failed to retrieve PresentationOrchestratorFeatureClient!");
+        return false;
+    }
+
+    auto aplFeatureClient = m_clientRegistry->get<featureClient::AlexaPresentationFeatureClient>();
+    if (!aplFeatureClient) {
+         XLOGD_ERROR("Failed to retrieve AlexaPresentationFeatureClient!");
+        return false;
+    }
+
+	std::shared_ptr<alexaClientSDK::sampleApplications::common::EndpointAlexaLauncherHandler> launcherHandler;
+	#ifdef ENABLE_VIDEO_CONTROLLERS
+		//m_executor = std::make_shared<alexaClientSDK::avsCommon::utils::threading::Executor>();
+
+		auto visualStateTrackerFeatureClient = m_clientRegistry->get<featureClient::VisualStateTrackerFeatureClient>();
+		if (!visualStateTrackerFeatureClient) {
+			XLOGD_ERROR("setClientFailed, null state tracker client");
+			return false;
+		}
+
+		// Create the endpoint focus adapter.
+		auto endpointFocusAdapter = alexaClientSDK::sampleApplications::common::EndpointFocusAdapter::create(
+			m_defaultClient->getAudioFocusManager(),
+			poFeatureClient->getPresentationOrchestrator(),
+			visualStateTrackerFeatureClient->getPresentationOrchestratorStateTracker());
+
+		if (!endpointFocusAdapter) {
+			XLOGD_ERROR("Failed to create EndpointFocusAdapter!");
+			return false;
+		}
+
+		auto videoEndpointBuilder = m_defaultClient->createEndpointBuilder();
+		if (!videoEndpointBuilder) {
+			XLOGD_ERROR("Failed to create Video endpoint Builder!");
+			return false;
+		}
+
+		videoEndpointBuilder->withDerivedEndpointId(VIDEO_ENDPOINT_DERIVED_ENDPOINT_ID)
+			.withDeviceRegistration()
+			.withDescription(VIDEO_ENDPOINT_DESCRIPTION)
+			.withFriendlyName(VIDEO_ENDPOINT_FRIENDLY_NAME)
+			.withManufacturerName(VIDEO_ENDPOINT_MANUFACTURER_NAME)
+			.withAdditionalAttributes(
+				VIDEO_ENDPOINT_MANUFACTURER_NAME,
+				VIDEO_ENDPOINT_ADDITIONAL_ATTRIBUTE_MODEL,
+				VIDEO_ENDPOINT_ADDITIONAL_ATTRIBUTE_SERIAL_NUMBER,
+				VIDEO_ENDPOINT_ADDITIONAL_ATTRIBUTE_FIRMWARE_VERSION,
+				VIDEO_ENDPOINT_ADDITIONAL_ATTRIBUTE_SOFTWARE_VERSION,
+				VIDEO_ENDPOINT_ADDITIONAL_ATTRIBUTE_CUSTOM_IDENTIFIER)
+			.withDisplayCategory(VIDEO_ENDPOINT_DISPLAYCATEGORY);
+
+		auto videoEndpointCapabilitiesBuilder =
+			std::make_shared<alexaClientSDK::sampleApplications::common::EndpointCapabilitiesBuilder>(endpointFocusAdapter);
+		if (!videoEndpointCapabilitiesBuilder) {
+			XLOGD_ERROR("addCapabilitiesBuilderToVideoEndpointFailed, invalidVideoEndpointCapabilitiesBuilder");
+			return false;
+		}
+		videoEndpointBuilder->withEndpointCapabilitiesBuilder(videoEndpointCapabilitiesBuilder);
+
+	#ifdef INPUT_CONTROLLER
+		// Enable the InputController on the Video Endpoint.
+		auto inputControllerEndpointCapabilitiesBuilder =
+			std::make_shared<alexaClientSDK::sampleApplications::common::InputControllerEndpointCapabilitiesBuilder>();
+		if (!inputControllerEndpointCapabilitiesBuilder) {
+			XLOGD_ERROR("addCapabilitiesBuilderToVideoEndpointFailed, invalidInputControllerEndpointCapabilitiesBuilder");
+			return false;
+		}
+		videoEndpointBuilder->withEndpointCapabilitiesBuilder(inputControllerEndpointCapabilitiesBuilder);
+	#endif  // INPUT_CONTROLLER
+
+		auto videoEndpoint = videoEndpointBuilder->build();
+		if (!videoEndpoint) {
+			XLOGD_ERROR("Failed to create Video Endpoint!");
+			return false;
+		}
+
+		launcherHandler = videoEndpointCapabilitiesBuilder->getAlexaLauncherHandler();
+		m_defaultClient->registerEndpoint(std::move(videoEndpoint));
+
+	#endif  // ENABLE_VIDEO_CONTROLLERS
+
+	#if defined(INPUT_CONTROLLER) && !defined(ENABLE_VIDEO_CONTROLLERS)
+		// Enable the InputController on the default endpoint
+		auto defaultEndpointInputControllerBuilder =
+			std::make_shared<alexaClientSDK::sampleApplications::common::InputControllerEndpointCapabilitiesBuilder>();
+		if (!defaultEndpointInputControllerBuilder) {
+			XLOGD_ERROR("addCapabilitiesBuilderToDefaultEndpointFailed, invalidInputControllerEndpointCapabilitiesBuilder");
+			return false;
+		}
+
+		m_defaultClient->getDefaultEndpointBuilder()->withEndpointCapabilitiesBuilder(
+			defaultEndpointInputControllerBuilder);
+	#endif
+
+    m_interactionManager = std::make_shared<alexaClientSDK::sampleApplications::common::InteractionManager>(
+        m_defaultClient,
+        aspInput,
+        appUI,
+        holdToTalkAudioProvider,
+        tapToTalkAudioProvider,
+        capabilityAgents::aip::AudioProvider::null(),
+        nullptr,
+        nullptr);
+
+    if (m_interactionManager) {
+        m_shutdownRequiredList.push_back(m_interactionManager);
+    }
+
+    m_guiManager = alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager::create(
+        m_guiClient,
+        m_activityEventNotifier,
+        aspInput,
+		m_interactionManager,
+        launcherHandler);
+
+        if (aspInputInteractionHandler) {
+            // register interactions
+            if (!aspInputInteractionHandler->Initialize(m_guiManager)) {
+                XLOGD_ERROR("Failed to initialize aspInputInteractionHandle");
+                return false;
+            }
+        }
+
+	
+    aplRuntimeInterface->setPresentationOrchestrator(poFeatureClient->getPresentationOrchestratorClient());
+    templateRuntimePresentationAdapter->setPresentationOrchestrator(
+    poFeatureClient->getPresentationOrchestratorClient());
+    aplRuntimePresentationAdapter->setAlexaPresentationCA(aplFeatureClient->getAlexaPresentationCapabilityAgent());
+
+    m_defaultClient->addSpeakerManagerObserver(appUI);
+    m_defaultClient->addNotificationsObserver(appUI);
+    m_defaultClient->addTemplateRuntimeObserver(templateRuntimePresentationAdapter);
+	aplFeatureClient->addAPLCapabilityAgentObserver(aplRuntimePresentationAdapter);
+	
+    //m_defaultClient->addAlexaPresentationObserver(m_guiManager);
+	
+    m_defaultClient->addAlexaDialogStateObserver(m_guiManager);
+	m_defaultClient->addAlexaDialogStateObserver(m_interactionManager);
+	m_defaultClient->addAlexaDialogStateObserver(poFeatureClient->getVisualTimeoutManager());
+	m_defaultClient->addAlexaDialogStateObserver(aplRuntimePresentationAdapter);
+	
+    m_defaultClient->addAudioPlayerObserver(m_guiManager);
+    m_defaultClient->addAudioPlayerObserver(m_aplClientBridge);
+	m_defaultClient->addAudioPlayerObserver(templateRuntimePresentationAdapter);
+	m_defaultClient->addExternalMediaPlayerObserver(m_aplClientBridge);
+	
+    m_defaultClient->addCallStateObserver(m_interactionManager);
+    m_defaultClient->getAudioFocusManager()->addObserver(m_guiManager);
+    m_defaultClient->addAudioInputProcessorObserver(m_guiManager);
+
+    m_activityEventNotifier->addObserver(poFeatureClient->getVisualTimeoutManager());
+    m_activityEventNotifier->addObserver(aplRuntimePresentationAdapter);
+	
+	m_guiClient->setAPLRuntimePresentationAdapter(aplRuntimePresentationAdapter);
+	
+    m_guiManager->setClient(m_clientRegistry);
     m_guiClient->setGUIManager(m_guiManager);
-    
-    m_shutdownManager = client->getShutdownManager();
+ 
+    m_shutdownManager = m_defaultClient->getShutdownManager();
     if (!m_shutdownManager) {
         XLOGD_ERROR("Failed to get ShutdownManager!");
         return false;
@@ -606,28 +1019,71 @@ namespace WPEFramework {
         XLOGD_ERROR("Failed to create m_thunderInputManager");
       return false;
     }
+	
+/*
+#ifdef ENABLE_REVOKE_AUTH
+    // Creating the revoke authorization observer.
+    auto revokeObserver = std::make_shared<RevokeAuthorizationObserver>(
+        m_defaultClient->getRegistrationManager());
+    m_defaultClient->addRevokeAuthorizationObserver(revokeObserver);
+#endif  // ENABLE_REVOKE_AUTH
+*/
 
     delAuth->addAuthObserver(m_guiClient);
-    client->getRegistrationManager()->addObserver(m_guiClient);
+    m_defaultClient->addRegistrationObserver(m_guiClient);
     m_capabilitiesDelegate->addCapabilitiesObserver(m_guiClient);
-    m_guiManager->setDoNotDisturbSettingObserver(m_guiClient);
+	
+	m_authManager->setRegistrationManager(m_defaultClient->getRegistrationManager());
+
+    auto httpPost = avsCommon::utils::libcurlUtils::HttpPost::createHttpPostInterface();
+    auto keyStore = avsAppFactory->get<std::shared_ptr<cryptoInterfaces::KeyStoreInterface>>();
+
+    m_lwaAdapter = acsdkAuthorization::lwa::LWAAuthorizationAdapter::create(
+        configEntry,
+        std::move(httpPost),
+        appDevInfo,
+        acsdkAuthorization::lwa::LWAAuthorizationStorage::createLWAAuthorizationStorageInterface(
+            configEntry, "", cryptoFactory, keyStore));
+
+    if (!m_lwaAdapter) {
+        XLOGD_ERROR("Failed to create LWA Adapter!");
+        return false;
+    }
+
+    m_authManager->add(m_lwaAdapter);
+
+    m_lwaAdapter->authorizeUsingCBL(cblAuthRequester);
+	
+    //m_guiManager->setDoNotDisturbSettingObserver(m_guiClient);
     m_guiManager->configureSettingsNotifications();
+	
+	#ifdef ENABLE_CAPTIONS
+    std::vector<std::shared_ptr<MediaPlayerInterface>> captionableMediaSources = m_audioMediaPlayerPool;
+    captionableMediaSources.emplace_back(m_speakMediaPlayer);
+    m_defaultClient->addCaptionPresenter(captionPresenter);
+	#endif
+
+	m_guiManager->setIpcVersionManager(ipcVersionManager);
+    m_guiManager->configureSettingsNotifications();
+
+    m_guiManager->setAPLRuntimePresentationAdapter(aplRuntimePresentationAdapter);
+    m_guiManager->setTemplateRuntimePresentationAdapterBridge(templateRuntimePresentationAdapterBridge);
+	
     if (!m_guiClient->start()) {
         return false;
     }
     
     
     delAuth->addAuthObserver(m_thunderInputManager);
-    client->getRegistrationManager()->addObserver(m_thunderInputManager);
-    client->addMessageObserver(m_thunderInputManager);
-    client->addAlexaDialogStateObserver(m_thunderInputManager);
-    client->addAudioPlayerObserver(m_thunderInputManager);
+    m_defaultClient->addRegistrationObserver(m_thunderInputManager);
+    m_defaultClient->addMessageObserver(m_thunderInputManager);
+    m_defaultClient->addAlexaDialogStateObserver(m_thunderInputManager);
+    m_defaultClient->addAudioPlayerObserver(m_thunderInputManager);
 
     // skillmapper
     // since smartscreen sdk is just initialized pass audioPlayer state as false(not playing).
     vta.handleSDKStateChangeNotification(skillmapper::VoiceSDKState::VTA_INIT, true, false);
-
-    client->connect();
+    m_defaultClient->connect();
     return true;
     }
 
@@ -658,7 +1114,7 @@ namespace WPEFramework {
         }
     #if 0
         if (status == true) {
-            apl::LoggerFactory::instance().initialize(std::make_shared<alexaSmartScreenSDK::sampleApp::AplCoreEngineSDKLogBridge>(alexaSmartScreenSDK::sampleApp::AplCoreEngineSDKLogBridge()));
+            apl::LoggerFactory::instance().initialize(std::make_shared<alexaClientSDK::sampleApplications::ipcServerSampleApp::AplCoreEngineSDKLogBridge>(alexaClientSDK::sampleApplications::ipcServerSampleApp::AplCoreEngineSDKLogBridge()));
         }
 
         return status;
@@ -692,47 +1148,47 @@ namespace WPEFramework {
     // Audio Transmission	
      void SmartScreen::Start()
      {
-		XLOGD_DEBUG("AVS start voice...");
-		
+        XLOGD_DEBUG("AVS start voice...");
+
         if (m_isStarted == true) {
-				XLOGD_DEBUG("The audiotransmission is already started. Skipping...");
-            } 
-	    else
-	    {
-                m_isStarted = true;
+              XLOGD_DEBUG("The audiotransmission is already started. Skipping...");
+         }
+	 else
+	 {
+              m_isStarted = true;
 
-                if (aspInputInteractionHandler) {
-                    aspInputInteractionHandler->HoldToTalk();
-                }
-				else
-				{
-					XLOGD_ERROR("aspInputInteractionHandler is NULL!");
-				}
-		}	
-	}
-	
-    void SmartScreen::Stop()
-        {
-			XLOGD_DEBUG("AVS stop voice...");
-			
-			if(m_isStarted == true) {
-
-            if (aspInputInteractionHandler) {
-                aspInputInteractionHandler->HoldToTalk();
-            }
-			else
-			{
-				XLOGD_ERROR("aspInputInteractionHandler is NULL!");
-			}
-			
-             m_isStarted = false;
+              if (m_interactionManager) {
+                    m_interactionManager->holdToggled();
+               }
+               else
+               {
+                    XLOGD_ERROR("m_interactionManager is NULL!");
+               }
           }
+      }
+
+    void SmartScreen::Stop()
+    {
+	XLOGD_DEBUG("AVS stop voice...");
+
+	if(m_isStarted == true) {
+
+            if (m_interactionManager) {
+                m_interactionManager->holdToggled();
+            }
+            else
+            {
+                XLOGD_ERROR("m_interactionManager is NULL!");
+            }
+
+             m_isStarted = false;
         }
+    }
 
     void SmartScreen::Data(const uint32_t sequenceNo, const uint8_t data[], const uint16_t length)
     {
-		XLOGD_DEBUG("AVS voice data...");
-		
+        XLOGD_DEBUG("AVS voice data...");
+
         if (v_writer) {
             size_t nWords = length / v_writer->getWordSize();
             ssize_t rc = v_writer->write(data, nWords);
@@ -740,11 +1196,12 @@ namespace WPEFramework {
                 XLOGD_ERROR("Failed to write to stream with rc = %d", rc);
             }
         }
-		else
-		{
-			 XLOGD_ERROR("v_writer is null");
-		}
-    }		
+        else
+        {
+            XLOGD_ERROR("v_writer is null");
+        }
+    }
+
 
 }
 

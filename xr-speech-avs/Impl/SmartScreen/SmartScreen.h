@@ -26,7 +26,7 @@
 #ifndef MODULE_NAME
 #define MODULE_NAME Core
 #endif
-#include <SmartScreen/SampleApp/SampleApplication.h>
+#include <IPCServerSampleApp/SampleApplication.h>
 #include "ThunderVoiceHandler.h"
 #include "ThunderInputManager.h"
 #include <WPEFramework/core/core.h>
@@ -41,7 +41,7 @@ namespace WPEFramework {
 
     class SmartScreen
         : public Core::Thread,
-          private alexaSmartScreenSDK::sampleApp::SampleApplication {
+          private alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleApplication {
     public:
         SmartScreen()
             :v_writer(nullptr)
@@ -93,10 +93,11 @@ namespace WPEFramework {
 
     private:
         std::shared_ptr<ThunderInputManager> m_thunderInputManager;
-        std::shared_ptr<ThunderVoiceHandler<alexaSmartScreenSDK::sampleApp::gui::GUIManager>> m_thunderVoiceHandler;
+        std::shared_ptr<ThunderVoiceHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>> m_thunderVoiceHandler;
 	    std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream::Writer> v_writer;
-        std::shared_ptr<InteractionHandler<alexaSmartScreenSDK::sampleApp::gui::GUIManager>> aspInputInteractionHandler;		
+        std::shared_ptr<InteractionHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>> aspInputInteractionHandler;		
         bool m_isStarted;
+		std::shared_ptr<alexaClientSDK::avsCommon::utils::threading::Executor> m_executor;
     };
 
 

@@ -28,13 +28,14 @@
 #include <VoiceToApps/VideoSkillInterface.h>
 #include <rdkx_logger.h>
 
-#include <AVS/SampleApp/InteractionManager.h>
+#include <acsdk/Sample/InteractionManager/InteractionManager.h>
 #include <AVSCommon/SDKInterfaces/MessageObserverInterface.h>
 #include <AVSCommon/SDKInterfaces/CapabilitiesObserverInterface.h>
-#include <AVSCommon/SDKInterfaces/TemplateRuntimeObserverInterface.h>
+#include <acsdk/Sample/TemplateRuntime/TemplateRuntimePresentationAdapterObserverInterface.h>
+#include <acsdk/TemplateRuntimeInterfaces/TemplateRuntimeObserverInterface.h>
 #include <acsdkAudioPlayerInterfaces/AudioPlayerObserverInterface.h>
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
-#include <SmartScreen/SampleApp/SampleApplication.h>
+#include <IPCServerSampleApp/SampleApplication.h>
 #endif
 
 #include <atomic>
@@ -48,13 +49,14 @@ namespace WPEFramework {
           public alexaClientSDK::avsCommon::sdkInterfaces::CapabilitiesDelegateObserverInterface,
           public alexaClientSDK::registrationManager::RegistrationObserverInterface,
           public alexaClientSDK::avsCommon::sdkInterfaces::DialogUXStateObserverInterface,
-		  public alexaClientSDK::avsCommon::sdkInterfaces::TemplateRuntimeObserverInterface,
+		  public alexaClientSDK::sampleApplications::common::TemplateRuntimePresentationAdapterObserverInterface,
+		  public alexaClientSDK::templateRuntimeInterfaces::TemplateRuntimeObserverInterface,
           public alexaClientSDK::acsdkAudioPlayerInterfaces::AudioPlayerObserverInterface,
 		  public alexaClientSDK::avsCommon::sdkInterfaces::MessageObserverInterface {
     public:
-        static std::unique_ptr<ThunderInputManager> create(std::shared_ptr<alexaClientSDK::sampleApp::InteractionManager> interactionManager);
+        static std::unique_ptr<ThunderInputManager> create(std::shared_ptr<alexaClientSDK::sampleApplications::common::InteractionManager> interactionManager);
         #if defined(ENABLE_SMART_SCREEN_SUPPORT)
-        static std::unique_ptr<ThunderInputManager> create(std::shared_ptr<alexaSmartScreenSDK::sampleApp::gui::GUIManager> guiManager);
+        static std::unique_ptr<ThunderInputManager> create(std::shared_ptr<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager> guiManager);
         #endif
 	skillmapper::voiceToApps vta;
 	int m_vtaFlag;
@@ -68,25 +70,24 @@ namespace WPEFramework {
         void onPlayerActivityChanged (alexaClientSDK::avsCommon::avs::PlayerActivity state, const Context &context) override;
         bool isAudioPlaying(void); 
 		//template card
-        void renderTemplateCard(const std::string& jsonPayload, alexaClientSDK::avsCommon::avs::FocusState focusState) override;
-        void    clearTemplateCard () override; 
-        void    renderPlayerInfoCard (const std::string &jsonPayload, TemplateRuntimeObserverInterface::AudioPlayerInfo
-        info, alexaClientSDK::avsCommon::avs::FocusState focusState) override;
+        void renderTemplateCard(const std::string& jsonPayload) override;
+        void    clearRenderTemplateCard () override; 
+        void    renderPlayerInfoCard (const std::string &jsonPayload, TemplateRuntimeObserverInterface::AudioPlayerInfo info) override;
         void    clearPlayerInfoCard () override;
 
 		void NotifyDialogUXStateChanged(DialogUXState newState);
 
     private:
-        ThunderInputManager(std::shared_ptr<alexaClientSDK::sampleApp::InteractionManager> interactionManager);
+        ThunderInputManager(std::shared_ptr<alexaClientSDK::sampleApplications::common::InteractionManager> interactionManager);
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
-         ThunderInputManager(std::shared_ptr<alexaSmartScreenSDK::sampleApp::gui::GUIManager> guiManager);
+         ThunderInputManager(std::shared_ptr<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager> guiManager);
 #endif
         void onAuthStateChange(AuthObserverInterface::State newState, AuthObserverInterface::Error newError) override;
 		void onCapabilitiesStateChange (CapabilitiesDelegateObserverInterface::State newState, CapabilitiesDelegateObserverInterface::Error newError, const std::vector< std::string > &addedOrUpdatedEndpointIds, const std::vector< std::string > &deletedEndpointIds) override;
 
-        std::shared_ptr<alexaClientSDK::sampleApp::InteractionManager> m_interactionManager;
+        std::shared_ptr<alexaClientSDK::sampleApplications::common::InteractionManager> m_interactionManager;
        #if defined(ENABLE_SMART_SCREEN_SUPPORT)
-               std::shared_ptr<alexaSmartScreenSDK::sampleApp::gui::GUIManager> m_guiManager;
+               std::shared_ptr<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager> m_guiManager;
        #endif
         std::atomic_bool m_limitedInteraction;
     };

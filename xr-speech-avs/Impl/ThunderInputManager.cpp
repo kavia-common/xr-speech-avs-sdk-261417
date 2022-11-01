@@ -35,7 +35,7 @@ namespace WPEFramework {
  #if defined(ENABLE_SMART_SCREEN_SUPPORT)
  
      std::unique_ptr<ThunderInputManager>
- ThunderInputManager::create(std::shared_ptr<alexaSmartScreenSDK::sampleApp::gui::GUIManager> guiManager)
+ ThunderInputManager::create(std::shared_ptr<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager> guiManager)
      {
              if (!guiManager) {
                      XLOGD_ERROR("Invalid guiManager passed to ThunderInputManager");
@@ -44,7 +44,7 @@ namespace WPEFramework {
                  return std::unique_ptr<ThunderInputManager>(new ThunderInputManager(guiManager));
              }
              
-             ThunderInputManager::ThunderInputManager(std::shared_ptr<alexaSmartScreenSDK::sampleApp::gui::GUIManager>
+             ThunderInputManager::ThunderInputManager(std::shared_ptr<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>
          guiManager)
                  : m_limitedInteraction{ false }
                 , m_playerState{alexaClientSDK::avsCommon::avs::PlayerActivity::IDLE}
@@ -59,7 +59,7 @@ namespace WPEFramework {
  #endif
 
 
-    std::unique_ptr<ThunderInputManager> ThunderInputManager::create(std::shared_ptr<alexaClientSDK::sampleApp::InteractionManager> interactionManager)
+    std::unique_ptr<ThunderInputManager> ThunderInputManager::create(std::shared_ptr<alexaClientSDK::sampleApplications::common::InteractionManager> interactionManager)
     {
         if (!interactionManager) {
             XLOGD_ERROR("Invalid InteractionManager passed to ThunderInputManager");
@@ -68,7 +68,7 @@ namespace WPEFramework {
         return std::unique_ptr<ThunderInputManager>(new ThunderInputManager(interactionManager));
     }
 
-    ThunderInputManager::ThunderInputManager(std::shared_ptr<alexaClientSDK::sampleApp::InteractionManager> interactionManager)
+    ThunderInputManager::ThunderInputManager(std::shared_ptr<alexaClientSDK::sampleApplications::common::InteractionManager> interactionManager)
         : m_limitedInteraction{ false }
         , m_interactionManager{ interactionManager }
         , m_playerState{alexaClientSDK::avsCommon::avs::PlayerActivity::IDLE}
@@ -138,7 +138,7 @@ namespace WPEFramework {
 
     }
 	
-	void ThunderInputManager::renderTemplateCard(const std::string& jsonPayload, alexaClientSDK::avsCommon::avs::FocusState focusState)
+	void ThunderInputManager::renderTemplateCard(const std::string& jsonPayload)
     {
         if(! m_vtaFlag ) {
          XLOGD_DEBUG("VoiceToApps vtaFlag not initialized...");
@@ -150,12 +150,12 @@ namespace WPEFramework {
     }
 
     void  ThunderInputManager::renderPlayerInfoCard (const std::string &jsonPayload, 
-                TemplateRuntimeObserverInterface::AudioPlayerInfo info, alexaClientSDK::avsCommon::avs::FocusState focusState) 
+                TemplateRuntimeObserverInterface::AudioPlayerInfo info) 
     {
 
     }
 
-    void ThunderInputManager::clearTemplateCard() {
+    void ThunderInputManager::clearRenderTemplateCard() {
             
     }
 

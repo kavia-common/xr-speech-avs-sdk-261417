@@ -30,7 +30,7 @@ find_package(WPEFramework REQUIRED)
 find_package(${NAMESPACE}Definitions REQUIRED)
 find_package(GStreamer REQUIRED)
 find_package(AlexaClientSDK REQUIRED)
-find_package(AlexaSmartScreenSDK REQUIRED)
+#find_package(AlexaSmartScreenSDK REQUIRED)
 
 find_package(Asio REQUIRED)
 
@@ -102,7 +102,10 @@ target_link_libraries(${LIBRARY_NAME}
     PRIVATE
         ${NAMESPACE}Definitions::${NAMESPACE}Definitions
         ${ALEXA_CLIENT_SDK_LIBRARIES}
-        ${ALEXA_SMART_SCREEN_SDK_LIBRARIES})
+        ${ALEXA_SMART_SCREEN_SDK_LIBRARIES}
+        APLClient
+        LibIPCServerSampleApp
+        Communication)
 
 if(GSTREAMER_FOUND)
     target_include_directories(${LIBRARY_NAME} PUBLIC ${GSTREAMER_INCLUDES})
