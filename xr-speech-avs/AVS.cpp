@@ -130,7 +130,7 @@ static int SqlReadCallback(void* data, int argc, char** argv, char** azColName)
 
 int get_avs_gateway(char* DBpath)
 {
-    sqlite3* DB;
+    sqlite3* DB = nullptr;
     int ret = 0;
     string data("CALLBACK FUNCTION");
     string sql("SELECT * FROM avsGatewayManager_verificationState;");
@@ -160,8 +160,8 @@ bool Voice_send_msg_to_server(const char *msg)
     rapidjson::Document doc;
     std::string payload = msg;
     std::string EventEndpoint = AvsGatewayURL;
-    std::string curlData;
-    std::string BearerToken;
+    std::string curlData = "";
+    std::string BearerToken = "";
     std::string AuthHeader = AVS_HTTP_AUTH_HEADER;
     rapidjson::Value::ConstMemberIterator Payload_It;
     rapidjson::Value::ConstMemberIterator Event_It;
@@ -228,7 +228,7 @@ bool Voice_send_msg_to_server(const char *msg)
             curl_easy_cleanup(curl);
             return false;
         } else {
-            long response_code;
+            long response_code = CURLE_OK;
             curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response_code);
             XLOGD_DEBUG("Event sent to the endpoint, response received id: %ld\n", response_code);
         }

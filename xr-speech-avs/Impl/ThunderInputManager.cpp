@@ -90,7 +90,7 @@ namespace WPEFramework {
         std::cout << " onPlayerActivityChanged:  State change called ";
         using namespace skillmapper;
         using namespace alexaClientSDK::avsCommon::avs;
-        AudioPlayerState smState;
+        AudioPlayerState smState = AudioPlayerState::UNKNOWN;
         switch (state) {
             case PlayerActivity::IDLE:
                 std::cout << "idle ";

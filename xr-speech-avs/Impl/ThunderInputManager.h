@@ -57,8 +57,8 @@ namespace WPEFramework {
                 static std::unique_ptr<ThunderInputManager> create(std::shared_ptr<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager> guiManager);
 #endif
                 skillmapper::voiceToApps vta;
-                int m_vtaFlag;
-                alexaClientSDK::avsCommon::avs::PlayerActivity m_playerState;
+                int m_vtaFlag = 0;
+                alexaClientSDK::avsCommon::avs::PlayerActivity m_playerState = alexaClientSDK::avsCommon::avs::PlayerActivity::IDLE;
 
                 void onLogout() override;
                 void onDialogUXStateChanged(DialogUXState newState) override;

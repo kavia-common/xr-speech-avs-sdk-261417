@@ -40,8 +40,8 @@
 
 #define AVS_SDT_IDENTIFIER (0xC11FB9C2)
 
-uint8_t audio_buffer[3840];
-avs_sdt_obj_t *avs_obj;
+uint8_t audio_buffer[3840] = {0};
+avs_sdt_obj_t *avs_obj = NULL;
 
 static bool avs_sdt_object_is_valid(avs_sdt_obj_t *obj);
 static void avs_sdt_handler_session_begin(void *data, const uuid_t uuid, xrsr_src_t src, uint32_t dst_index, xrsr_keyword_detector_result_t *detector_result, xrsr_session_config_out_t *config_out, xrsr_session_config_in_t *config_in, rdkx_timestamp_t *timestamp, const char *transcription_in);
@@ -114,9 +114,13 @@ int avs_recv_audiodata(unsigned char* data, uint32_t size)
 {
     uint16_t length = size;
     XLOGD_DEBUG("Received Buffer Size:%d", size);
-    memcpy(audio_buffer, data, size);
-    /***AVS DATA***/
-    Voice_Data(0, audio_buffer, length);
+    if (sizeof(audio_buffer) >= size) {
+        memcpy(audio_buffer, data, size);
+        /***AVS DATA***/
+        Voice_Data(0, audio_buffer, length);
+    } else {
+        XLOGD_ERROR("Data discarded; overflow ? (recevied/allocated:%d/%d)", size, sizeof(audio_buffer));
+    }
 }
 
 bool avs_sdt_update_mask_pii(avs_sdt_object_t object, bool enable)
