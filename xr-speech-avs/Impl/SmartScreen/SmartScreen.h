@@ -1,4 +1,4 @@
- /*
+/*
  * If not stated otherwise in this file or this component's LICENSE file the
  * following copyright and licenses apply:
  *
@@ -37,68 +37,66 @@
 #include <vector>
 
 namespace WPEFramework {
-
-
     class SmartScreen
         : public Core::Thread,
-          private alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleApplication {
-    public:
-        SmartScreen()
-            :v_writer(nullptr)
-			,aspInputInteractionHandler(nullptr),m_isStarted(false)
-            , m_thunderInputManager(nullptr)
-            , m_thunderVoiceHandler(nullptr)
-        {
-           Run();
-        }
+        private alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleApplication {
+            public:
+                SmartScreen()
+                    :v_writer(nullptr)
+                     ,aspInputInteractionHandler(nullptr),m_isStarted(false)
+                     , m_thunderInputManager(nullptr)
+                     , m_thunderVoiceHandler(nullptr)
+                {
+                    Run();
+                }
 
-        SmartScreen(const SmartScreen&) = delete;
-        SmartScreen& operator=(const SmartScreen&) = delete;
-        ~SmartScreen()
-        {
-            Stop();
-            Wait(Thread::STOPPED | Thread::BLOCKED, Core::infinite);
-        }
-        void CreateSQSWorker(void)
-        {
-            std::cout << "Starting SQS Thread.." << std::endl;
-            while((IsRunning() == true)){ handleReceiveSQSMessage(); }
-            return;
-        }
+                SmartScreen(const SmartScreen&) = delete;
+                SmartScreen& operator=(const SmartScreen&) = delete;
+                ~SmartScreen()
+                {
+                    Stop();
+                    Wait(Thread::STOPPED | Thread::BLOCKED, Core::infinite);
+                }
 
-    private:
-        virtual uint32_t Worker()
-        {
-            if ((IsRunning() == true)) {
-                CreateSQSWorker();
-            }
-            Block();
-            return (Core::infinite);
-        }
+                void CreateSQSWorker(void)
+                {
+                    std::cout << "Starting SQS Thread.." << std::endl;
+                    while((IsRunning() == true)) { handleReceiveSQSMessage(); }
+                    return;
+                }
 
-    public:
-        bool Initialize();
-        bool Deinitialize();
-        skillmapper::voiceToApps vta;
+            private:
+                virtual uint32_t Worker()
+                {
+                    if ((IsRunning() == true)) {
+                        CreateSQSWorker();
+                    }
+                    Block();
+                    return (Core::infinite);
+                }
 
-    private:
-        bool Init(const std::string alexaClientConfig, const std::string smartScreenConfig);
-        bool InitSDKLogs(const string& logLevel);
-        bool JsonConfigToStream(std::vector<std::shared_ptr<std::istream>>& streams, const std::string& configFile);
+            public:
+                bool Initialize();
+                bool Deinitialize();
+                skillmapper::voiceToApps vta;
 
-    public:
-		void Start();
-		void Stop();
-		void Data(const uint32_t sequenceNo, const uint8_t data[], const uint16_t length);
+            private:
+                bool Init(const std::string alexaClientConfig, const std::string smartScreenConfig);
+                bool InitSDKLogs(const string& logLevel);
+                bool JsonConfigToStream(std::vector<std::shared_ptr<std::istream>>& streams, const std::string& configFile);
 
-    private:
-        std::shared_ptr<ThunderInputManager> m_thunderInputManager;
-        std::shared_ptr<ThunderVoiceHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>> m_thunderVoiceHandler;
-	    std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream::Writer> v_writer;
-        std::shared_ptr<InteractionHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>> aspInputInteractionHandler;		
-        bool m_isStarted;
-		std::shared_ptr<alexaClientSDK::avsCommon::utils::threading::Executor> m_executor;
-    };
+            public:
+                void Start();
+                void Stop();
+                void Data(const uint32_t sequenceNo, const uint8_t data[], const uint16_t length);
 
-
+            private:
+                std::shared_ptr<ThunderInputManager> m_thunderInputManager;
+                std::shared_ptr<ThunderVoiceHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>> m_thunderVoiceHandler;
+                std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream::Writer> v_writer;
+                std::shared_ptr<InteractionHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>> aspInputInteractionHandler;
+                bool m_isStarted;
+                std::shared_ptr<alexaClientSDK::avsCommon::utils::threading::Executor> m_executor;
+        };
 }
+

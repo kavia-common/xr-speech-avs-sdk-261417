@@ -46,213 +46,197 @@ WPEFramework::SmartScreen *AvsSmartScreen;
 
 void AVS_Initialize()
 {
-	if(AvsSmartScreen == NULL)
-	{
-		AvsSmartScreen = new WPEFramework::SmartScreen();
-	}
+    if (AvsSmartScreen == NULL) {
+        AvsSmartScreen = new WPEFramework::SmartScreen();
+    }
 
-	get_avs_gateway(AVS_MISC_DB_PATH);
+    get_avs_gateway(AVS_MISC_DB_PATH);
 }
 
 void AVS_DeInitialize()
 {
-	if(AvsSmartScreen)
-	{
-		delete AvsSmartScreen;
-	}
-	
+    if (AvsSmartScreen) {
+        delete AvsSmartScreen;
+    }
 }
 
 void Voice_Start()
 {
-	if(AvsSmartScreen)
-	{
-		AvsSmartScreen->Start();
-	}
+    if (AvsSmartScreen) {
+        AvsSmartScreen->Start();
+    }
 }
 
 void Voice_Stop()
 {
-
-	if(AvsSmartScreen)
-	{	
-		AvsSmartScreen->Stop();
-	}
-	
+    if (AvsSmartScreen) {
+        AvsSmartScreen->Stop();
+    }
 }
 
-void Voice_Data(const uint32_t seq,const uint8_t dataBuffer[], const uint16_t length)
+void Voice_Data(const uint32_t seq, const uint8_t dataBuffer[], const uint16_t length)
 {
-	if(AvsSmartScreen)
-	{	
-		AvsSmartScreen->Data(seq,dataBuffer,length);
-	}
-	
+    if (AvsSmartScreen) {
+        AvsSmartScreen->Data(seq, dataBuffer, length);
+    }
 }
 
 void set_avs_gateway(const char *GatewayURL)
 {
-	rapidjson::Document doc;
-	std::string payload = GatewayURL;
-	rapidjson::Value::ConstMemberIterator Directive_It;
-	rapidjson::Value::ConstMemberIterator Payload_It;
-	XLOGD_DEBUG("SET AVS GATEWAY\n");
-	if(parseJSONString(payload, &doc)==true) {
-		// extract directive
-		if (!findJSONNode(doc, "directive", &Directive_It)) {
-			XLOGD_ERROR("parse msgPayload ERR: reason=DirectiveTagMissing\n");
-			return;
-		}
-		// extract payload
-		if (!findJSONNode(Directive_It->value, "payload", &Payload_It)) {
-			XLOGD_ERROR("parse msgPayload ERR: reason=payloadTagMissing\n");
-			return;
-		}
-		// extract gateway
-		if (!retrieveValue(Payload_It->value, "gateway", &AvsGatewayURL)) {
-			XLOGD_ERROR("parse msgPayload ERR: reason=GatewayTagMissing\n");
-			return;
-		}
-	}
-	XLOGD_DEBUG("Gateway URL updated %s\n",AvsGatewayURL.c_str());
+    rapidjson::Document doc;
+    std::string payload = GatewayURL;
+    rapidjson::Value::ConstMemberIterator Directive_It;
+    rapidjson::Value::ConstMemberIterator Payload_It;
+    XLOGD_DEBUG("SET AVS GATEWAY\n");
+
+    if (parseJSONString(payload, &doc) == true) {
+        // extract directive
+        if (!findJSONNode(doc, "directive", &Directive_It)) {
+            XLOGD_ERROR("parse msgPayload ERR: reason=DirectiveTagMissing\n");
+            return;
+        }
+        // extract payload
+        if (!findJSONNode(Directive_It->value, "payload", &Payload_It)) {
+            XLOGD_ERROR("parse msgPayload ERR: reason=payloadTagMissing\n");
+            return;
+        }
+        // extract gateway
+        if (!retrieveValue(Payload_It->value, "gateway", &AvsGatewayURL)) {
+            XLOGD_ERROR("parse msgPayload ERR: reason=GatewayTagMissing\n");
+            return;
+        }
+    }
+    XLOGD_DEBUG("Gateway URL updated %s\n", AvsGatewayURL.c_str());
 }
 
 static int SqlReadCallback(void* data, int argc, char** argv, char** azColName)
 {
+    rapidjson::Document doc;
+    std::string value;
 
-	rapidjson::Document doc;
-	std::string value;
+    XLOGD_DEBUG("SQL Read Callback!\n");
 
-	XLOGD_DEBUG("SQL Read Callback!\n");
-
-	if(argc == 2){
-		if(argv[1] != NULL){
-			value = argv[1];
-			if(parseJSONString(value, &doc)==true) {
-				retrieveValue(doc, "gatewayURL", &AvsGatewayURL);
-				XLOGD_DEBUG("Gateway URL..!!! %s\n",AvsGatewayURL.c_str());
-			}
-		}
-	}
-	return 0;
+    if (argc == 2) {
+        if (argv[1] != NULL) {
+            value = argv[1];
+            if (parseJSONString(value, &doc) == true) {
+                retrieveValue(doc, "gatewayURL", &AvsGatewayURL);
+                XLOGD_DEBUG("Gateway URL..!!! %s\n", AvsGatewayURL.c_str());
+            }
+        }
+    }
+    return 0;
 }
 
 int get_avs_gateway(char* DBpath)
 {
-	sqlite3* DB;
-	int ret = 0;
-	string data("CALLBACK FUNCTION");
-	string sql("SELECT * FROM avsGatewayManager_verificationState;");
+    sqlite3* DB;
+    int ret = 0;
+    string data("CALLBACK FUNCTION");
+    string sql("SELECT * FROM avsGatewayManager_verificationState;");
 
-	ret = sqlite3_open(DBpath, &DB);
-	if (!ret) {
-		XLOGD_DEBUG("Opened Database Successfully!\n");
-		int rc = sqlite3_exec(DB, sql.c_str(), SqlReadCallback, (void*)data.c_str(), NULL);
-		if (rc != SQLITE_OK) {
-			XLOGD_ERROR("Error SELECT\n");
-			/* Reset to default */
-			AvsGatewayURL = "https://api.amazonalexa.com";
-			ret = 0;
-		} else {
-			XLOGD_DEBUG("Operation OK!\n");
-		}
-		sqlite3_close(DB);
-	} else {
-		XLOGD_ERROR("Error open DB: %s\n",sqlite3_errmsg(DB));
-	}
+    ret = sqlite3_open(DBpath, &DB);
+    if (!ret) {
+        XLOGD_DEBUG("Opened Database Successfully!\n");
+        int rc = sqlite3_exec(DB, sql.c_str(), SqlReadCallback, (void*)data.c_str(), NULL);
+        if (rc != SQLITE_OK) {
+            XLOGD_ERROR("Error SELECT\n");
+            /* Reset to default */
+            AvsGatewayURL = "https://api.amazonalexa.com";
+            ret = 0;
+        } else {
+            XLOGD_DEBUG("Operation OK!\n");
+        }
+        sqlite3_close(DB);
+    } else {
+        XLOGD_ERROR("Error open DB: %s\n",sqlite3_errmsg(DB));
+    }
 
-	return (((ret != 0)?0:-1));
+    return (((ret != 0)?0:-1));
 }
 
 bool Voice_send_msg_to_server(const char *msg)
 {
-	rapidjson::Document doc;
-	std::string payload = msg;
-	std::string EventEndpoint = AvsGatewayURL;
-	std::string curlData;
-	std::string BearerToken;
-	std::string AuthHeader = AVS_HTTP_AUTH_HEADER;
-	rapidjson::Value::ConstMemberIterator Payload_It;
-	rapidjson::Value::ConstMemberIterator Event_It;
-	rapidjson::Value::ConstMemberIterator Endpoint_It;
-	rapidjson::Value::ConstMemberIterator Scope_It;
+    rapidjson::Document doc;
+    std::string payload = msg;
+    std::string EventEndpoint = AvsGatewayURL;
+    std::string curlData;
+    std::string BearerToken;
+    std::string AuthHeader = AVS_HTTP_AUTH_HEADER;
+    rapidjson::Value::ConstMemberIterator Payload_It;
+    rapidjson::Value::ConstMemberIterator Event_It;
+    rapidjson::Value::ConstMemberIterator Endpoint_It;
+    rapidjson::Value::ConstMemberIterator Scope_It;
 
-	EventEndpoint.append(AVS_EVENT_ENDPOINT_PATH);
+    EventEndpoint.append(AVS_EVENT_ENDPOINT_PATH);
 
-	if(parseJSONString(payload, &doc)==true) {
-		if (!retrieveValue(doc, "msgPayload", &curlData)) {
-			XLOGD_ERROR("parse msgPayload ERR: reason=msgPayloadTagMissing\n");
-			return false;
-		}
-		// extract msg payload
-		if (!findJSONNode(doc, "msgPayload", &Payload_It)) {
-			XLOGD_ERROR("parse msgPayload ERR: reason=payloadTagMissing\n");
-			return false;
-		}
-		// extract event
-		if (!findJSONNode(Payload_It->value, "event", &Event_It)) {
-			XLOGD_ERROR("parse msgPayload ERR: reason=EventTagMissing\n");
-			return false;
-		}
-		// extract endpoint
-		if (!findJSONNode(Event_It->value, "endpoint", &Endpoint_It)) {
-			XLOGD_ERROR("parse msgPayload ERR: reason=EndpointTagMissing\n");
-			return false;
-		}
-		if (!findJSONNode(Endpoint_It->value, "scope", &Scope_It)) {
-			XLOGD_ERROR("parse msgPayload ERR: reason=ScopeTagMissing\n");
-			return false;
-		}
+    if (parseJSONString(payload, &doc) == true) {
+        if (!retrieveValue(doc, "msgPayload", &curlData)) {
+            XLOGD_ERROR("parse msgPayload ERR: reason=msgPayloadTagMissing\n");
+            return false;
+        }
+        // extract msg payload
+        if (!findJSONNode(doc, "msgPayload", &Payload_It)) {
+            XLOGD_ERROR("parse msgPayload ERR: reason=payloadTagMissing\n");
+            return false;
+        }
+        // extract event
+        if (!findJSONNode(Payload_It->value, "event", &Event_It)) {
+            XLOGD_ERROR("parse msgPayload ERR: reason=EventTagMissing\n");
+            return false;
+        }
+        // extract endpoint
+        if (!findJSONNode(Event_It->value, "endpoint", &Endpoint_It)) {
+            XLOGD_ERROR("parse msgPayload ERR: reason=EndpointTagMissing\n");
+            return false;
+        }
+        if (!findJSONNode(Endpoint_It->value, "scope", &Scope_It)) {
+            XLOGD_ERROR("parse msgPayload ERR: reason=ScopeTagMissing\n");
+            return false;
+        }
 
-		if (!retrieveValue(Scope_It->value, "token", &BearerToken)) {
-			XLOGD_ERROR("parse msgPayload ERR: reason=TokenTagMissing\n");
-			return false;
-		}
-		else
-		{
-			AuthHeader.append(BearerToken);
-			XLOGD_DEBUG("Auth token %s\n",AuthHeader.c_str());
-		}
-	}
-	else
-	{
-		return false;
-	}
+        if (!retrieveValue(Scope_It->value, "token", &BearerToken)) {
+            XLOGD_ERROR("parse msgPayload ERR: reason=TokenTagMissing\n");
+            return false;
+        } else {
+            AuthHeader.append(BearerToken);
+            XLOGD_DEBUG("Auth token %s\n", AuthHeader.c_str());
+        }
+    } else {
+        return false;
+    }
 
-	if(!(curlData.empty()))
-	{
+    if (!(curlData.empty())) {
+        CURL * curl = NULL;
+        CURLcode res;
+        struct curl_slist * headers = NULL;
+        curl = curl_easy_init();
+        if (curl == NULL){
+            XLOGD_ERROR("curl init failed\n");
+            return false;
+        }
+        headers = curl_slist_append(headers, AuthHeader.c_str());
+        headers = curl_slist_append(headers, AVS_HTTP_TYPE_HEADER);
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
 
-		CURL * curl=NULL;
-		CURLcode res;
-		struct curl_slist * headers = NULL;
-		curl = curl_easy_init();
-		if(curl==NULL){
-			XLOGD_ERROR("curl init failed\n");
-			return false;
-		}
-		headers = curl_slist_append(headers, AuthHeader.c_str());
-		headers = curl_slist_append(headers, AVS_HTTP_TYPE_HEADER);
-		curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+        curl_easy_setopt(curl, CURLOPT_URL, EventEndpoint.c_str());
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, curlData.c_str());
+        res = curl_easy_perform(curl);
+        /* Check for errors */
+        if (res != CURLE_OK){
+            XLOGD_ERROR("curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
+            curl_easy_cleanup(curl);
+            return false;
+        } else {
+            long response_code;
+            curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response_code);
+            XLOGD_DEBUG("Event sent to the endpoint, response received id: %ld\n", response_code);
+        }
+        curl_easy_cleanup(curl);
+    } else {
+        return false;
+    }
 
-		curl_easy_setopt(curl, CURLOPT_URL, EventEndpoint.c_str());
-		curl_easy_setopt(curl, CURLOPT_POSTFIELDS, curlData.c_str());
-		res = curl_easy_perform(curl);
-		/* Check for errors */
-		if (res != CURLE_OK){
-			XLOGD_ERROR("curl_easy_perform() failed: %s\n",curl_easy_strerror(res));
-			curl_easy_cleanup(curl);
-			return false;
-		}else{
-    			long response_code;
-    			curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response_code);
-			XLOGD_DEBUG("Event sent to the endpoint, response received id: %ld\n",response_code);
-		}
-   		curl_easy_cleanup(curl);
-   		return true;
-	}
-	else
-	{
-		return false;
-	}
-
+    return true;
 }
+

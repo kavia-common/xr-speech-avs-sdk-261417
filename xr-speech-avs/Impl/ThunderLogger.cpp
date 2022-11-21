@@ -1,4 +1,4 @@
- /*
+/*
  * If not stated otherwise in this file or this component's LICENSE file the
  * following copyright and licenses apply:
  *
@@ -24,8 +24,6 @@
 #include "ThunderLogger.h"
 
 namespace WPEFramework {
-
-
     // using namespace WPEFramework;
     using namespace alexaClientSDK::avsCommon::utils;
     using namespace alexaClientSDK::avsCommon::utils::logger;
@@ -74,31 +72,27 @@ namespace WPEFramework {
     }
 
     void ThunderLogger::emit(
-        Level level,
-        std::chrono::system_clock::time_point time,
-        const char* threadMoniker,
-        const char* text)
+            Level level,
+            std::chrono::system_clock::time_point time,
+            const char* threadMoniker,
+            const char* text)
     {
-
         std::stringstream ss;
         ss << "[" << threadMoniker << "] " << convertLevelToChar(level) << " " << text;
         XLOGD_DEBUG(ss.str().c_str());
     }
-
-
 } // namespace WPEFramework
 
 namespace alexaClientSDK {
-namespace avsCommon {
-    namespace utils {
-        namespace logger {
-
-            std::shared_ptr<alexaClientSDK::avsCommon::utils::logger::Logger> getThunderLogger()
-            {
-                return WPEFramework::ThunderLogger::instance();
-            }
-
-        } // namespace logger
-    } // namespace utils
-} // namespace avsCommon
+    namespace avsCommon {
+        namespace utils {
+            namespace logger {
+                std::shared_ptr<alexaClientSDK::avsCommon::utils::logger::Logger> getThunderLogger()
+                {
+                    return WPEFramework::ThunderLogger::instance();
+                }
+            } // namespace logger
+        } // namespace utils
+    } // namespace avsCommon
 } // namespace alexaClientSDK
+

@@ -1,4 +1,4 @@
- /*
+/*
  * If not stated otherwise in this file or this component's LICENSE file the
  * following copyright and licenses apply:
  *
@@ -20,7 +20,7 @@
  * Licensed under the Apache License, Version 2.0
  *
  */
- 
+
 #ifndef __AVS_SDT_PRIVATE__
 #define __AVS_SDT_PRIVATE__
 
@@ -28,15 +28,13 @@
 #include "avs_sdt.h"
 
 typedef struct {
-   uint32_t                    identifier;
-   avs_sdt_handlers_t          handlers;
-   xrsr_handler_send_t         send;
-   void *                      param;
-   bool                        mask_pii;
-   void *                      user_data;
+    uint32_t                    identifier;
+    avs_sdt_handlers_t          handlers;
+    xrsr_handler_send_t         send;
+    void *                      param;
+    bool                        mask_pii;
+    void *                      user_data;
 } avs_sdt_obj_t;
-
-
 
 #endif
 

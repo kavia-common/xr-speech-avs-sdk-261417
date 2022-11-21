@@ -1,4 +1,4 @@
- /*
+/*
  * If not stated otherwise in this file or this component's LICENSE file the
  * following copyright and licenses apply:
  *
@@ -18,18 +18,15 @@
  *
  * Copyright 2020 Metrological
  * Licensed under the Apache License, Version 2.0
- * 
+ *
  */
 
 #pragma once
 
 #include <rdkx_logger.h>
-
 #include <AVSCommon/Utils/AudioFormat.h>
 
 namespace WPEFramework {
-
-
     namespace AudioFormatCompatibility {
         // Audio format compatibility must much those settings as those are hardcoded into the SDK itself
         // Without additional logic for converting parameters different values will not work
@@ -64,7 +61,6 @@ namespace WPEFramework {
 
             return true;
         }
-
     } // namespace AudioFormatCompatibility
-
 } // namespace WPEFramework
+

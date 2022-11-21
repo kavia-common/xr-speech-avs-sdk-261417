@@ -1,4 +1,4 @@
- /*
+/*
  * If not stated otherwise in this file or this component's LICENSE file the
  * following copyright and licenses apply:
  *
@@ -37,80 +37,79 @@
 #include <thread>
 
 namespace WPEFramework {
-
     /// Responsible for making an interaction on audio data
     template <typename MANAGER>
-    class InteractionHandler {
-    public:
-        static std::unique_ptr<InteractionHandler> Create()
+        class InteractionHandler {
+            public:
+                static std::unique_ptr<InteractionHandler> Create()
+                {
+                    std::unique_ptr<InteractionHandler<MANAGER>> interactionHandler(new InteractionHandler<MANAGER>());
+                    if (!interactionHandler) {
+                        XLOGD_ERROR("Failed to create a interaction handler!");
+                        return nullptr;
+                    }
+
+                    return interactionHandler;
+                }
+
+                InteractionHandler(const InteractionHandler&) = delete;
+                InteractionHandler& operator=(const InteractionHandler&) = delete;
+                ~InteractionHandler() = default;
+
+            private:
+                InteractionHandler()
+                    : m_interactionManager{ nullptr }
+                {
+                }
+
+            public:
+                bool Initialize(std::shared_ptr<MANAGER> interactionManager)
+                {
+                    bool status = false;
+                    if (interactionManager) {
+                        m_interactionManager = interactionManager;
+                        status = true;
+                    }
+                    return status;
+                }
+
+                bool Deinitialize()
+                {
+                    bool status = false;
+                    if (m_interactionManager) {
+                        m_interactionManager.reset();
+                        status = true;
+                    }
+                    return status;
+                }
+
+                void HoldToTalk();
+
+            private:
+                std::shared_ptr<MANAGER> m_interactionManager;
+        };
+
+    template <>
+        inline void InteractionHandler<alexaClientSDK::sampleApplications::common::InteractionManager>::HoldToTalk()
         {
-            std::unique_ptr<InteractionHandler<MANAGER>> interactionHandler(new InteractionHandler<MANAGER>());
-            if (!interactionHandler) {
-                XLOGD_ERROR("Failed to create a interaction handler!");
-                return nullptr;
-            }
-
-            return interactionHandler;
-        }
-
-        InteractionHandler(const InteractionHandler&) = delete;
-        InteractionHandler& operator=(const InteractionHandler&) = delete;
-        ~InteractionHandler() = default;
-
-    private:
-        InteractionHandler()
-            : m_interactionManager{ nullptr }
-        {
-        }
-
-    public:
-        bool Initialize(std::shared_ptr<MANAGER> interactionManager)
-        {
-            bool status = false;
-            if (interactionManager) {
-                m_interactionManager = interactionManager;
-                status = true;
-            }
-            return status;
-        }
-
-        bool Deinitialize()
-        {
-            bool status = false;
             if (m_interactionManager) {
-                m_interactionManager.reset();
-                status = true;
+                m_interactionManager->holdToggled();
             }
-            return status;
         }
-
-        void HoldToTalk();
-
-    private:
-        std::shared_ptr<MANAGER> m_interactionManager;
-    };
-
-    template <>
-    inline void InteractionHandler<alexaClientSDK::sampleApplications::common::InteractionManager>::HoldToTalk()
-    {
-        if (m_interactionManager) {
-            m_interactionManager->holdToggled();
-        }
-    }
-/*
+    /*
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
-    template <>
-    inline void InteractionHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>::HoldToTalk()
-    {
-        if (m_interactionManager) {
-            m_interactionManager->holdToggled();
-        }
-    }
+template <>
+inline void InteractionHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>::HoldToTalk()
+{
+if (m_interactionManager) {
+m_interactionManager->holdToggled();
+}
+}
 #endif
-*/
-    // This class provides the audio input from Thunder
-    template <typename MANAGER>
-    class ThunderVoiceHandler : public alexaClientSDK::applicationUtilities::resources::audio::MicrophoneInterface {
+    */
+// This class provides the audio input from Thunder
+template <typename MANAGER>
+class ThunderVoiceHandler : public alexaClientSDK::applicationUtilities::resources::audio::MicrophoneInterface {
     public:
         static std::unique_ptr<ThunderVoiceHandler> create(std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream> stream, alexaClientSDK::avsCommon::utils::AudioFormat audioFormat)
         {
@@ -151,16 +150,16 @@ namespace WPEFramework {
             return true;
         }
 
-	bool isStreaming() override {
-		return true;
-	}
+        bool isStreaming() override {
+            return true;
+        }
 
-		std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream::Writer> GetWriteHandler()
-		{
-			return m_writer;
-		}
+        std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream::Writer> GetWriteHandler()
+        {
+            return m_writer;
+        }
 
-		
+
         ~ThunderVoiceHandler()
         {
 
@@ -169,8 +168,8 @@ namespace WPEFramework {
     private:
         ThunderVoiceHandler(std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream> stream)
             : m_audioInputStream{ stream }
-	    , m_writer{nullptr}
-            , m_isInitialized{ false }
+        , m_writer{nullptr}
+        , m_isInitialized{ false }
         {
 
         }
@@ -191,8 +190,8 @@ namespace WPEFramework {
                     XLOGD_ERROR("Failed to create stream writer");
                     error = true;
                 }
-            }			
-			
+            }
+
             if (error != true) {
                 m_isInitialized = true;
             }
@@ -219,7 +218,6 @@ namespace WPEFramework {
 
         bool m_isInitialized;
         std::mutex m_mutex;
-    };
-
-
+};
 } // namespace WPEFramework
+

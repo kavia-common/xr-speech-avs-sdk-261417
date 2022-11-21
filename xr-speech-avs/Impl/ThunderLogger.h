@@ -1,4 +1,4 @@
- /*
+/*
  * If not stated otherwise in this file or this component's LICENSE file the
  * following copyright and licenses apply:
  *
@@ -23,48 +23,41 @@
 
 #pragma once
 #include <rdkx_logger.h>
-
 #include <AVSCommon/Utils/Logger/Logger.h>
-
 #include <mutex>
 #include <string>
 
 namespace WPEFramework {
-
-
     /**
      * Handles AVS SDK logs through Thunder Tracing
-    */
+     */
     class ThunderLogger : public alexaClientSDK::avsCommon::utils::logger::Logger {
-    public:
-        ThunderLogger(const ThunderLogger&) = delete;
-        ThunderLogger& operator=(const ThunderLogger&) = delete;
+        public:
+            ThunderLogger(const ThunderLogger&) = delete;
+            ThunderLogger& operator=(const ThunderLogger&) = delete;
 
-        static std::shared_ptr<alexaClientSDK::avsCommon::utils::logger::Logger> instance();
+            static std::shared_ptr<alexaClientSDK::avsCommon::utils::logger::Logger> instance();
 
-        static void Trace(const std::string& stringToPrint);
-        static void PrettyTrace(const std::string& stringToPrint);
-        static void PrettyTrace(std::initializer_list<std::string> lines);
-        static void Log(const std::string& stringToPrint);
-        static void Log(std::initializer_list<std::string> lines);
-        void emit(alexaClientSDK::avsCommon::utils::logger::Level level, std::chrono::system_clock::time_point time,
-            const char* threadMoniker, const char* text) override;
+            static void Trace(const std::string& stringToPrint);
+            static void PrettyTrace(const std::string& stringToPrint);
+            static void PrettyTrace(std::initializer_list<std::string> lines);
+            static void Log(const std::string& stringToPrint);
+            static void Log(std::initializer_list<std::string> lines);
+            void emit(alexaClientSDK::avsCommon::utils::logger::Level level, std::chrono::system_clock::time_point time,
+                    const char* threadMoniker, const char* text) override;
 
-    private:
-        ThunderLogger();
+        private:
+            ThunderLogger();
     };
-
-
 } // namespace WPEFramework
 
 namespace alexaClientSDK {
-namespace avsCommon {
-    namespace utils {
-        namespace logger {
-
-            std::shared_ptr<alexaClientSDK::avsCommon::utils::logger::Logger> getThunderLogger();
-
-        } // namespace logger
-    } // namespace utils
-} // namespace avsCommon
+    namespace avsCommon {
+        namespace utils {
+            namespace logger {
+                std::shared_ptr<alexaClientSDK::avsCommon::utils::logger::Logger> getThunderLogger();
+            } // namespace logger
+        } // namespace utils
+    } // namespace avsCommon
 } // namespace alexaClientSDK
+
