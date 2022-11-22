@@ -26,8 +26,9 @@ cmake_minimum_required(VERSION 3.3 FATAL_ERROR)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 find_package(WPEFramework REQUIRED)
-
 find_package(${NAMESPACE}Definitions REQUIRED)
+message(NOTICE "NAMESPACE is '${NAMESPACE}'")
+
 find_package(GStreamer REQUIRED)
 find_package(AlexaClientSDK REQUIRED)
 #find_package(AlexaSmartScreenSDK REQUIRED)
@@ -41,7 +42,7 @@ set(AVS_ALEXA_CLIENT_CONFIG "${AVS_DATA_PATH}/${AVS_NAME}/AlexaClientSDKConfig.j
 set(AVS_SMART_SCREEN_CONFIG "${AVS_DATA_PATH}/${AVS_NAME}/SmartScreenSDKConfig.json" CACHE STRING "Path to SmartScreenSDKConfig")
 set(AVS_LOG_LEVEL "DEBUG9" CACHE STRING "Default log level for the SDK")
 set(AVS_ENABLE_SMART_SCREEN_SUPPORT ON CACHE BOOL "Compile in the Smart Screen support")
-
+set(AVS_ENABLE_VIDEO_CONTROLLERS ON CACHE BOOL "Compile with video skill support")
 
 # TODO: remove me ;)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fdiagnostics-color=always")
@@ -72,6 +73,9 @@ set_target_properties(${LIBRARY_NAME} PROPERTIES
     CXX_STANDARD 11
     CXX_STANDARD_REQUIRED YES)
 
+if(AVS_ENABLE_VIDEO_CONTROLLERS)
+    add_definitions(-DENABLE_VIDEO_CONTROLLERS)
+endif()
 
 if(AVS_ENABLE_SMART_SCREEN_SUPPORT)
     add_definitions(-DENABLE_SMART_SCREEN_SUPPORT)
@@ -92,8 +96,8 @@ endif()
 add_subdirectory("Integration")
 
 target_include_directories(${LIBRARY_NAME} PUBLIC
-    "${AVSDSDK_INCLUDE_DIRS}"
-    "${THUNDER_INCLUDE_DIRS}"
+     ${AVSDSDK_INCLUDE_DIRS}
+     ${THUNDER_INCLUDE_DIRS}
      Impl/
      ${ALEXA_CLIENT_SDK_INCLUDES}
      ${ALEXA_SMART_SCREEN_SDK_INCLUDES})

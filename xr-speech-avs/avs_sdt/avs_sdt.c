@@ -78,7 +78,7 @@ avs_sdt_object_t avs_sdt_create(const avs_sdt_params_t *params)
     avs_obj->mask_pii       = params->mask_pii;
     avs_obj->user_data      = params->user_data;
 
-    //AVS_Initialize();
+    AVS_Initialize();
 
     return(avs_obj);
 }
@@ -112,15 +112,18 @@ bool avs_sdt_handlers(avs_sdt_object_t object, const avs_sdt_handlers_t *handler
 
 int avs_recv_audiodata(unsigned char* data, uint32_t size)
 {
+    int retStatus = -1;
     uint16_t length = size;
     XLOGD_DEBUG("Received Buffer Size:%d", size);
     if (sizeof(audio_buffer) >= size) {
         memcpy(audio_buffer, data, size);
         /***AVS DATA***/
         Voice_Data(0, audio_buffer, length);
+        retStatus = 0;
     } else {
         XLOGD_ERROR("Data discarded; overflow ? (recevied/allocated:%d/%d)", size, sizeof(audio_buffer));
     }
+    return retStatus;
 }
 
 bool avs_sdt_update_mask_pii(avs_sdt_object_t object, bool enable)
@@ -143,11 +146,10 @@ void avs_sdt_destroy(avs_sdt_object_t object)
         XLOGD_ERROR("invalid object");
         return;
     }
-    XLOGD_INFO("");
+    XLOGD_DEBUG("Calling AVS_DeInitialize()");
+    AVS_DeInitialize();
     obj->identifier = 0;
     free(obj);
-
-    AVS_DeInitialize();
 }
 
 void avs_sdt_handler_session_begin(void *data, const uuid_t uuid, xrsr_src_t src, uint32_t dst_index, xrsr_keyword_detector_result_t *detector_result, xrsr_session_config_out_t *config_out, xrsr_session_config_in_t *config_in, rdkx_timestamp_t *timestamp, const char *transcription_in)
@@ -160,8 +162,6 @@ void avs_sdt_handler_session_begin(void *data, const uuid_t uuid, xrsr_src_t src
         return;
     }
 
-    char uuid_str[37] = {'\0'};
-    int rc = 0;
     avs_sdt_stream_params_t stream_params;
     stream_params.keyword_sample_begin               = (detector_result != NULL ? detector_result->offset_kwd_begin - detector_result->offset_buf_begin : 0);
     stream_params.keyword_sample_end                 = (detector_result != NULL ? detector_result->offset_kwd_end   - detector_result->offset_buf_begin : 0);

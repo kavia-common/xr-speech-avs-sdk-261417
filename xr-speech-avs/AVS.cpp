@@ -24,10 +24,12 @@
 #include <cstdlib>
 #include <stdint.h>
 #include <sqlite3.h>
+#include <thread>
 
 #include <curl/curl.h>
 #include <rapidjson/document.h>
 #include <VoiceToApps/VideoSkillJsonUtils.h>
+#include <IPCServerSampleApp/SampleApplicationReturnCodes.h>
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
 #include "SmartScreen/SmartScreen.h"
 #endif
@@ -39,15 +41,38 @@
 #define AVS_HTTP_TYPE_HEADER "Content-Type: application/json"
 #define AVS_MISC_DB_PATH "/root/AVS/db/miscDatabase.db"
 
+std::string AvsGatewayURL("https://api.amazonalexa.com");
+SmartScreen *AvsSmartScreen;
+
 int get_avs_gateway(char* DBpath);
 
-std::string AvsGatewayURL("https://api.amazonalexa.com");
-WPEFramework::SmartScreen *AvsSmartScreen;
+void AVSIPCAppThreadFun(void)
+{
+    std::thread::id threadID = std::this_thread::get_id();
+    alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleAppReturnCode returnCode = alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleAppReturnCode::OK;
+    do {
+        if (AvsSmartScreen && AvsSmartScreen->Initialize()) {
+            XLOGD_DEBUG("[%lu] Thread AVS Initialized\n", std::hash<std::thread::id>()(threadID));
+            returnCode = AvsSmartScreen->run();
+            XLOGD_DEBUG("[%lu] AVS run exited...invoking AVS reset.\n", std::hash<std::thread::id>()(threadID));
+            AvsSmartScreen->reset();
+        } else {
+            XLOGD_ERROR("[%lu] SmartScreen object or AvsSmartScreen->Initialize() failed.", std::hash<std::thread::id>()(threadID));
+            returnCode = alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleAppReturnCode::RESTART;
+        }
+    } while (alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleAppReturnCode::RESTART == returnCode);
+}
 
 void AVS_Initialize()
 {
     if (AvsSmartScreen == NULL) {
-        AvsSmartScreen = new WPEFramework::SmartScreen();
+        AvsSmartScreen = new SmartScreen();
+        if (AvsSmartScreen == NULL) {
+            XLOGD_ERROR("AVS_Initialize SmartScreen object re-create failed.");
+            // TODO: clean up trigger ?
+        } else {
+            AvsSmartScreen->AVSAppThread = std::thread(AVSIPCAppThreadFun);
+        }
     }
 
     get_avs_gateway(AVS_MISC_DB_PATH);
@@ -56,6 +81,10 @@ void AVS_Initialize()
 void AVS_DeInitialize()
 {
     if (AvsSmartScreen) {
+        AvsSmartScreen->reset();
+        if (!AvsSmartScreen->Deinitialize()) {
+            XLOGD_ERROR("AvsSmartScreen->Deinitialize() failed.");
+        }
         delete AvsSmartScreen;
     }
 }
@@ -87,7 +116,6 @@ void set_avs_gateway(const char *GatewayURL)
     std::string payload = GatewayURL;
     rapidjson::Value::ConstMemberIterator Directive_It;
     rapidjson::Value::ConstMemberIterator Payload_It;
-    XLOGD_DEBUG("SET AVS GATEWAY\n");
 
     if (parseJSONString(payload, &doc) == true) {
         // extract directive

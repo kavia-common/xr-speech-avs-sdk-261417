@@ -26,41 +26,39 @@
 #include <rdkx_logger.h>
 #include <AVSCommon/Utils/AudioFormat.h>
 
-namespace WPEFramework {
-    namespace AudioFormatCompatibility {
-        // Audio format compatibility must much those settings as those are hardcoded into the SDK itself
-        // Without additional logic for converting parameters different values will not work
-        static constexpr unsigned int SAMPLE_RATE_HZ = 16000;
-        static constexpr unsigned int SAMPLE_SIZE_IN_BITS = 16;
-        static constexpr unsigned int NUM_CHANNELS = 1;
-        static constexpr alexaClientSDK::avsCommon::utils::AudioFormat::Encoding ENCODING = alexaClientSDK::avsCommon::utils::AudioFormat::Encoding::LPCM;
-        static constexpr alexaClientSDK::avsCommon::utils::AudioFormat::Endianness ENDIANESS = alexaClientSDK::avsCommon::utils::AudioFormat::Endianness::LITTLE;
+namespace AudioFormatCompatibility {
+    // Audio format compatibility must much those settings as those are hardcoded into the SDK itself
+    // Without additional logic for converting parameters different values will not work
+    static constexpr unsigned int SAMPLE_RATE_HZ = 16000;
+    static constexpr unsigned int SAMPLE_SIZE_IN_BITS = 16;
+    static constexpr unsigned int NUM_CHANNELS = 1;
+    static constexpr alexaClientSDK::avsCommon::utils::AudioFormat::Encoding ENCODING = alexaClientSDK::avsCommon::utils::AudioFormat::Encoding::LPCM;
+    static constexpr alexaClientSDK::avsCommon::utils::AudioFormat::Endianness ENDIANESS = alexaClientSDK::avsCommon::utils::AudioFormat::Endianness::LITTLE;
 
-        static bool IsCompatible(alexaClientSDK::avsCommon::utils::AudioFormat other)
-        {
-            if (ENCODING != other.encoding) {
-                XLOGD_ERROR("Incompatible audio format encoding");
-                return false;
-            }
-            if (ENDIANESS != other.endianness) {
-                XLOGD_ERROR("Incompatible audio format endianess");
-                return false;
-            }
-            if (SAMPLE_RATE_HZ != other.sampleRateHz) {
-                XLOGD_ERROR("Incompatible audio format sample rate");
-                return false;
-            }
-            if (SAMPLE_SIZE_IN_BITS != other.sampleSizeInBits) {
-                XLOGD_ERROR("Incompatible audio format sample size in bits");
-                return false;
-            }
-            if (NUM_CHANNELS != other.numChannels) {
-                XLOGD_ERROR("Incompatible audio format number of channels");
-                return false;
-            }
-
-            return true;
+    static bool IsCompatible(alexaClientSDK::avsCommon::utils::AudioFormat other)
+    {
+        if (ENCODING != other.encoding) {
+            XLOGD_ERROR("Incompatible audio format encoding");
+            return false;
         }
-    } // namespace AudioFormatCompatibility
-} // namespace WPEFramework
+        if (ENDIANESS != other.endianness) {
+            XLOGD_ERROR("Incompatible audio format endianess");
+            return false;
+        }
+        if (SAMPLE_RATE_HZ != other.sampleRateHz) {
+            XLOGD_ERROR("Incompatible audio format sample rate");
+            return false;
+        }
+        if (SAMPLE_SIZE_IN_BITS != other.sampleSizeInBits) {
+            XLOGD_ERROR("Incompatible audio format sample size in bits");
+            return false;
+        }
+        if (NUM_CHANNELS != other.numChannels) {
+            XLOGD_ERROR("Incompatible audio format number of channels");
+            return false;
+        }
+
+        return true;
+    }
+} // namespace AudioFormatCompatibility
 

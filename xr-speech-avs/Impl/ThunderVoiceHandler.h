@@ -36,82 +36,64 @@
 #include <mutex>
 #include <thread>
 
-namespace WPEFramework {
-    /// Responsible for making an interaction on audio data
-    template <typename MANAGER>
-        class InteractionHandler {
-            public:
-                static std::unique_ptr<InteractionHandler> Create()
-                {
-                    std::unique_ptr<InteractionHandler<MANAGER>> interactionHandler(new InteractionHandler<MANAGER>());
-                    if (!interactionHandler) {
-                        XLOGD_ERROR("Failed to create a interaction handler!");
-                        return nullptr;
-                    }
-
-                    return interactionHandler;
-                }
-
-                InteractionHandler(const InteractionHandler&) = delete;
-                InteractionHandler& operator=(const InteractionHandler&) = delete;
-                ~InteractionHandler() = default;
-
-            private:
-                InteractionHandler()
-                    : m_interactionManager{ nullptr }
-                {
-                }
-
-            public:
-                bool Initialize(std::shared_ptr<MANAGER> interactionManager)
-                {
-                    bool status = false;
-                    if (interactionManager) {
-                        m_interactionManager = interactionManager;
-                        status = true;
-                    }
-                    return status;
-                }
-
-                bool Deinitialize()
-                {
-                    bool status = false;
-                    if (m_interactionManager) {
-                        m_interactionManager.reset();
-                        status = true;
-                    }
-                    return status;
-                }
-
-                void HoldToTalk();
-
-            private:
-                std::shared_ptr<MANAGER> m_interactionManager;
-        };
-
-    template <>
-        inline void InteractionHandler<alexaClientSDK::sampleApplications::common::InteractionManager>::HoldToTalk()
+using namespace alexaClientSDK;
+/// Responsible for making an interaction on audio data
+template <typename MANAGER>
+class InteractionHandler {
+    public:
+        static std::unique_ptr<InteractionHandler> Create()
         {
-            if (m_interactionManager) {
-                m_interactionManager->holdToggled();
+            std::unique_ptr<InteractionHandler<MANAGER>> interactionHandler(new InteractionHandler<MANAGER>());
+            if (!interactionHandler) {
+                XLOGD_ERROR("Failed to create a interaction handler!");
+                return nullptr;
             }
+
+            return interactionHandler;
         }
-    /*
-#if defined(ENABLE_SMART_SCREEN_SUPPORT)
-template <>
-inline void InteractionHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>::HoldToTalk()
-{
-if (m_interactionManager) {
-m_interactionManager->holdToggled();
-}
-}
-#endif
-    */
+
+        InteractionHandler(const InteractionHandler&) = delete;
+        InteractionHandler& operator=(const InteractionHandler&) = delete;
+        ~InteractionHandler() = default;
+
+    private:
+        InteractionHandler()
+            : m_interactionManager{ nullptr }
+        {
+        }
+
+    public:
+        bool Initialize(std::shared_ptr<MANAGER> interactionManager)
+        {
+            bool status = false;
+            if (interactionManager) {
+                m_interactionManager = interactionManager;
+                status = true;
+            }
+            return status;
+        }
+
+        bool Deinitialize()
+        {
+            bool status = false;
+            if (m_interactionManager) {
+                m_interactionManager.reset();
+                status = true;
+            }
+            return status;
+        }
+
+        void HoldToTalk();
+
+    private:
+        std::shared_ptr<MANAGER> m_interactionManager;
+};
+
 // This class provides the audio input from Thunder
 template <typename MANAGER>
-class ThunderVoiceHandler : public alexaClientSDK::applicationUtilities::resources::audio::MicrophoneInterface {
+class ThunderVoiceHandler : public applicationUtilities::resources::audio::MicrophoneInterface {
     public:
-        static std::unique_ptr<ThunderVoiceHandler> create(std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream> stream, alexaClientSDK::avsCommon::utils::AudioFormat audioFormat)
+        static std::unique_ptr<ThunderVoiceHandler> create(std::shared_ptr<avsCommon::avs::AudioInputStream> stream, avsCommon::utils::AudioFormat audioFormat)
         {
             if (!stream) {
                 XLOGD_ERROR("Invalid stream");
@@ -154,7 +136,7 @@ class ThunderVoiceHandler : public alexaClientSDK::applicationUtilities::resourc
             return true;
         }
 
-        std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream::Writer> GetWriteHandler()
+        std::shared_ptr<avsCommon::avs::AudioInputStream::Writer> GetWriteHandler()
         {
             return m_writer;
         }
@@ -166,7 +148,7 @@ class ThunderVoiceHandler : public alexaClientSDK::applicationUtilities::resourc
         }
 
     private:
-        ThunderVoiceHandler(std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream> stream)
+        ThunderVoiceHandler(std::shared_ptr<avsCommon::avs::AudioInputStream> stream)
             : m_audioInputStream{ stream }
         , m_writer{nullptr}
         , m_isInitialized{ false }
@@ -185,7 +167,7 @@ class ThunderVoiceHandler : public alexaClientSDK::applicationUtilities::resourc
             }
 
             if (error != true) {
-                m_writer = m_audioInputStream->createWriter(alexaClientSDK::avsCommon::avs::AudioInputStream::Writer::Policy::NONBLOCKABLE);
+                m_writer = m_audioInputStream->createWriter(avsCommon::avs::AudioInputStream::Writer::Policy::NONBLOCKABLE);
                 if (m_writer == nullptr) {
                     XLOGD_ERROR("Failed to create stream writer");
                     error = true;
@@ -212,12 +194,11 @@ class ThunderVoiceHandler : public alexaClientSDK::applicationUtilities::resourc
         }
 
     private:
-        const std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream> m_audioInputStream;
-        std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream::Writer> m_writer;
+        const std::shared_ptr<avsCommon::avs::AudioInputStream> m_audioInputStream;
+        std::shared_ptr<avsCommon::avs::AudioInputStream::Writer> m_writer;
         std::shared_ptr<InteractionHandler<MANAGER>> m_interactionHandler;
 
         bool m_isInitialized;
         std::mutex m_mutex;
 };
-} // namespace WPEFramework
 

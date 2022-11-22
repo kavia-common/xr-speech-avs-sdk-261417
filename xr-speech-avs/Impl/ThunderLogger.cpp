@@ -23,65 +23,63 @@
 
 #include "ThunderLogger.h"
 
-namespace WPEFramework {
-    // using namespace WPEFramework;
-    using namespace alexaClientSDK::avsCommon::utils;
-    using namespace alexaClientSDK::avsCommon::utils::logger;
+using namespace alexaClientSDK::avsCommon::utils;
+using namespace alexaClientSDK::avsCommon::utils::logger;
 
-    static const std::string CONFIG_KEY_DEFAULT_LOGGER = "thunderLogger";
+static const std::string CONFIG_KEY_DEFAULT_LOGGER = "thunderLogger";
 
-    std::shared_ptr<Logger> ThunderLogger::instance()
-    {
-        static std::shared_ptr<Logger> singleThunderLogger = std::shared_ptr<ThunderLogger>(new ThunderLogger);
-        return singleThunderLogger;
+std::shared_ptr<Logger> ThunderLogger::instance()
+{
+    static std::shared_ptr<Logger> singleThunderLogger = std::shared_ptr<ThunderLogger>(new ThunderLogger);
+    return singleThunderLogger;
+}
+
+ThunderLogger::ThunderLogger()
+    : Logger(Level::UNKNOWN)
+{
+    init(configuration::ConfigurationNode::getRoot()[CONFIG_KEY_DEFAULT_LOGGER]);
+}
+
+void ThunderLogger::Trace(const std::string& stringToPrint)
+{
+    XLOGD_DEBUG("AVSClient - %s", stringToPrint.c_str());
+}
+
+void ThunderLogger::PrettyTrace(const std::string& stringToPrint)
+{
+    Trace(stringToPrint);
+}
+
+void ThunderLogger::PrettyTrace(std::initializer_list<std::string> lines)
+{
+    for (const auto& line : lines) {
+        PrettyTrace(line);
     }
+}
 
-    ThunderLogger::ThunderLogger()
-        : Logger(Level::UNKNOWN)
-    {
-        init(configuration::ConfigurationNode::getRoot()[CONFIG_KEY_DEFAULT_LOGGER]);
-    }
+void ThunderLogger::Log(const std::string& stringToPrint)
+{
+    XLOGD_DEBUG(stringToPrint.c_str());
+}
 
-    void ThunderLogger::Trace(const std::string& stringToPrint)
-    {
-        XLOGD_DEBUG("AVSClient - %s", stringToPrint.c_str());
+void ThunderLogger::Log(std::initializer_list<std::string> lines)
+{
+    for (const auto& line : lines) {
+        Log(line);
     }
+}
 
-    void ThunderLogger::PrettyTrace(const std::string& stringToPrint)
-    {
-        Trace(stringToPrint);
-    }
+void ThunderLogger::emit(
+        Level level,
+        std::chrono::system_clock::time_point time,
+        const char* threadMoniker,
+        const char* text)
+{
+    std::stringstream ss;
+    ss << "[" << threadMoniker << "] " << convertLevelToChar(level) << " " << text;
+    XLOGD_DEBUG(ss.str().c_str());
+}
 
-    void ThunderLogger::PrettyTrace(std::initializer_list<std::string> lines)
-    {
-        for (const auto& line : lines) {
-            PrettyTrace(line);
-        }
-    }
-
-    void ThunderLogger::Log(const std::string& stringToPrint)
-    {
-        XLOGD_DEBUG(stringToPrint.c_str());
-    }
-
-    void ThunderLogger::Log(std::initializer_list<std::string> lines)
-    {
-        for (const auto& line : lines) {
-            Log(line);
-        }
-    }
-
-    void ThunderLogger::emit(
-            Level level,
-            std::chrono::system_clock::time_point time,
-            const char* threadMoniker,
-            const char* text)
-    {
-        std::stringstream ss;
-        ss << "[" << threadMoniker << "] " << convertLevelToChar(level) << " " << text;
-        XLOGD_DEBUG(ss.str().c_str());
-    }
-} // namespace WPEFramework
 
 namespace alexaClientSDK {
     namespace avsCommon {
@@ -89,7 +87,7 @@ namespace alexaClientSDK {
             namespace logger {
                 std::shared_ptr<alexaClientSDK::avsCommon::utils::logger::Logger> getThunderLogger()
                 {
-                    return WPEFramework::ThunderLogger::instance();
+                    return ThunderLogger::instance();
                 }
             } // namespace logger
         } // namespace utils
