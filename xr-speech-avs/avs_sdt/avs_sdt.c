@@ -284,9 +284,12 @@ void avs_server_msg(const char *message, unsigned long length)
         XLOGD_ERROR("invalid object");
         return;
     }
+    char json_msg[length+30];
+    bzero(json_msg,sizeof(json_msg));
+    snprintf(json_msg, sizeof(json_msg), "{\"xr_speech_avs\":%s}", message);
 
     if (avs_obj->handlers.msg != NULL) {
-        avs_obj->handlers.msg(message, length, avs_obj->user_data);
+        avs_obj->handlers.msg(json_msg, (unsigned long)strlen(json_msg), avs_obj->user_data);
     }
 }
 

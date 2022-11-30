@@ -121,10 +121,12 @@ void ThunderInputManager::onPlayerActivityChanged (alexaClientSDK::avsCommon::av
 
     std::cout << std::endl;
     vta.handleAudioPlayerStateChangeNotification(smState);
+    //sendStateReport("player",playerStateToStr(state));
 }
 
 void ThunderInputManager::onDialogUXStateChanged(DialogUXState newState)
 {
+    sendStateReport("dialog",dialogUxStateToStr(newState));
     NotifyDialogUXStateChanged(newState);
 }
 
@@ -157,7 +159,7 @@ void ThunderInputManager::clearPlayerInfoCard()
 
 void ThunderInputManager::receive(const std::string& contextId, const std::string& message)
 {
-    XLOGD_DEBUG( "Message received from observer..");
+    XLOGD_DEBUG( "Message received from observer..%s",message.c_str());
 
     if (!m_vtaFlag) {
         XLOGD_ERROR("VoiceToApps vtaFlag not initialized...");
@@ -187,6 +189,8 @@ void ThunderInputManager::NotifyDialogUXStateChanged(DialogUXState newState)
 {
     using namespace skillmapper;
     bool smartScreenEnabled = 0;
+    static DialogUXState prevState = DialogUXState::IDLE;
+    
 
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
     smartScreenEnabled = 1;
@@ -199,6 +203,12 @@ void ThunderInputManager::NotifyDialogUXStateChanged(DialogUXState newState)
         case DialogUXState::IDLE:
             vta.handleSDKStateChangeNotification(VoiceSDKState::VTA_IDLE, smartScreenEnabled, isAudioPlaying());
             std::cout << "Calling Smart screen notification with idle status " << std::endl;
+            if(prevState != DialogUXState::IDLE)
+            {
+                XLOGD_DEBUG("AVS Voice session ended...!!!");
+                std::string msg_payload = "{\"VoiceSession_Status\":\"SessionEnded\"}";
+                avs_server_msg(msg_payload.c_str(), (unsigned long)msg_payload.length());
+            }
             break;
         case DialogUXState::LISTENING:
             vta.handleSDKStateChangeNotification(VoiceSDKState::VTA_LISTENING, smartScreenEnabled, isAudioPlaying());
@@ -230,6 +240,8 @@ void ThunderInputManager::NotifyDialogUXStateChanged(DialogUXState newState)
         default:
             XLOGD_DEBUG("Unknown State (%d)", newState);
     }
+    
+    prevState = newState;
 }
 
 void ThunderInputManager::onLogout()
@@ -240,6 +252,7 @@ void ThunderInputManager::onLogout()
 void ThunderInputManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObserverInterface::Error newError)
 {
     m_limitedInteraction = m_limitedInteraction || (newState == AuthObserverInterface::State::UNRECOVERABLE_ERROR);
+    sendStateReport("authendication",authStateToStr(newState));
 }
 
 void ThunderInputManager::onCapabilitiesStateChange(
@@ -251,4 +264,48 @@ void ThunderInputManager::onCapabilitiesStateChange(
     m_limitedInteraction = m_limitedInteraction || (newState == CapabilitiesDelegateObserverInterface::State::FATAL_ERROR);
 }
 
+std::string ThunderInputManager::playerStateToStr(alexaClientSDK::avsCommon::avs::PlayerActivity state){
+    std::string retStr;
+    if (state == alexaClientSDK::avsCommon::avs::PlayerActivity::IDLE)   retStr = "idle";
+    else if (state == alexaClientSDK::avsCommon::avs::PlayerActivity::PLAYING) retStr = "playing";
+    else if ( state == alexaClientSDK::avsCommon::avs::PlayerActivity::STOPPED)  retStr = "stopped";
+    else if (state == alexaClientSDK::avsCommon::avs::PlayerActivity::PAUSED) retStr = "paused";
+    else if ( state == alexaClientSDK::avsCommon::avs::PlayerActivity::FINISHED)  retStr = "finished";
+    else if ( state == alexaClientSDK::avsCommon::avs::PlayerActivity::BUFFER_UNDERRUN)  retStr = "buffering";
+    else retStr = "unknown";
+    return retStr;
+}
 
+std::string ThunderInputManager::dialogUxStateToStr(DialogUXState state){
+    std::string retStr;
+    if (state == DialogUXState::IDLE)   retStr = "idle";
+    else if (state == DialogUXState::LISTENING) retStr = "listening";
+    else if ( state == DialogUXState::EXPECTING)  retStr = "expecting";
+    else if (state == DialogUXState::THINKING) retStr = "thinking";
+    else if ( state == DialogUXState::SPEAKING)  retStr = "speaking";
+    else if ( state == DialogUXState::FINISHED)  retStr = "finished";
+    else retStr = "unknown";
+    return retStr;
+}
+
+std::string ThunderInputManager::authStateToStr(AuthObserverInterface::State state){
+    std::string retStr;
+    if (state == AuthObserverInterface::State::UNINITIALIZED)   retStr = "uninitialized";
+    else if (state == AuthObserverInterface::State::REFRESHED) retStr = "refreshed";
+    else if ( state == AuthObserverInterface::State::EXPIRED)  retStr = "expired";
+    else if (state == AuthObserverInterface::State::UNRECOVERABLE_ERROR) retStr = "unrecoverable error";
+    else if ( state == AuthObserverInterface::State::AUTHORIZING)  retStr = "authorizing";
+    else retStr = "unknown";
+    return retStr;
+}
+
+void ThunderInputManager::sendStateReport(std::string state_reporter, std::string state){
+    
+    std::string param;
+    param.append("{\"state_reporter\":\"");
+    param.append(state_reporter);
+    param.append("\",\"state\":\"");
+    param.append(state);
+    param.append("\"}");
+    avs_server_msg(param.c_str(), (unsigned long)param.length());
+}

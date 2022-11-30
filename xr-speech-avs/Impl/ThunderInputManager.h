@@ -76,6 +76,11 @@ class ThunderInputManager
         void NotifyDialogUXStateChanged(DialogUXState newState);
 
     private:
+        std::string playerStateToStr(alexaClientSDK::avsCommon::avs::PlayerActivity state);
+        std::string dialogUxStateToStr(DialogUXState state);
+        std::string authStateToStr(AuthObserverInterface::State state);
+        void sendStateReport(std::string state_reporter, std::string state);
+        
         ThunderInputManager(std::shared_ptr<alexaClientSDK::sampleApplications::common::InteractionManager> interactionManager);
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
         ThunderInputManager(std::shared_ptr<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager> guiManager);
