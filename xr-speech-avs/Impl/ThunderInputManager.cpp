@@ -161,6 +161,8 @@ void ThunderInputManager::receive(const std::string& contextId, const std::strin
 {
     XLOGD_DEBUG( "Message received from observer..%s",message.c_str());
 
+    avs_server_msg(message.c_str(), (unsigned long)message.length());
+
     if (!m_vtaFlag) {
         XLOGD_ERROR("VoiceToApps vtaFlag not initialized...");
         return;
@@ -169,7 +171,6 @@ void ThunderInputManager::receive(const std::string& contextId, const std::strin
     std::string key = "\"namespace\":\"SpeechSynthesizer\",\"name\":\"Speak\"";
     if (std::string::npos != message.find(key, 0)) {
         vta.curlCmdSendOnRcvMsg(message);
-        avs_server_msg(message.c_str(), (unsigned long)message.length());
     }
     key = "\"namespace\":\"Alexa.ApiGateway\",\"name\":\"SetGateway\"";
     if (std::string::npos != message.find(key, 0)) {
@@ -180,6 +181,10 @@ void ThunderInputManager::receive(const std::string& contextId, const std::strin
         processJsonBuffer(message);
     }
     key = "\"namespace\":\"Alexa.KeypadController\",\"name\":\"SendKeystroke\"";
+    if (std::string::npos != message.find(key,0)) {
+        processJsonBuffer(message);
+    }
+    key = "\"namespace\":\"Alexa.PlaybackController\"";
     if (std::string::npos != message.find(key,0)) {
         processJsonBuffer(message);
     }
