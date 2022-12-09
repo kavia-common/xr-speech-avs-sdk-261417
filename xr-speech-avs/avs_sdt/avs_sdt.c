@@ -40,7 +40,6 @@
 
 #define AVS_SDT_IDENTIFIER (0xC11FB9C2)
 
-uint8_t audio_buffer[3840] = {0};
 avs_sdt_obj_t *avs_obj = NULL;
 
 static bool avs_sdt_object_is_valid(avs_sdt_obj_t *obj);
@@ -114,6 +113,9 @@ int avs_recv_audiodata(unsigned char* data, uint32_t size)
 {
     int retStatus = -1;
     uint16_t length = size;
+    uint8_t audio_buffer[length];
+    memset(audio_buffer, 0, sizeof(audio_buffer));
+ 
     XLOGD_DEBUG("Received Buffer Size:%d", size);
     if (sizeof(audio_buffer) >= size) {
         memcpy(audio_buffer, data, size);
