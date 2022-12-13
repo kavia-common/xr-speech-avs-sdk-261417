@@ -24,9 +24,12 @@
 #pragma once
 #include "../avs_sdt/avs_sdt.h"
 #include "../AVS.h"
+#include "VirtualKeyboard.h"
 #include <VoiceToApps/VoiceToApps.h>
 #include <VoiceToApps/VideoSkillInterface.h>
+#include <VoiceToApps/VideoSkillJsonUtils.h>
 #include <rdkx_logger.h>
+#include <rapidjson/document.h>
 
 #include <acsdk/Sample/InteractionManager/InteractionManager.h>
 #include <AVSCommon/SDKInterfaces/MessageObserverInterface.h>
@@ -56,6 +59,7 @@ class ThunderInputManager
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
         static std::unique_ptr<ThunderInputManager> create(std::shared_ptr<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager> guiManager);
 #endif
+        avsvirtualkeyinput::virtualkeyinput keyInput;
         skillmapper::voiceToApps vta;
         int m_vtaFlag = 0;
         alexaClientSDK::avsCommon::avs::PlayerActivity m_playerState = alexaClientSDK::avsCommon::avs::PlayerActivity::IDLE;
@@ -73,6 +77,7 @@ class ThunderInputManager
         void renderPlayerInfoCard(const std::string &jsonPayload, TemplateRuntimeObserverInterface::AudioPlayerInfo info) override;
         void clearPlayerInfoCard() override;
 
+        int handleVSKDirective(const rapidjson::Document &document);
         void NotifyDialogUXStateChanged(DialogUXState newState);
 
     private:

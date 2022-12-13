@@ -34,6 +34,12 @@ find_package(AlexaClientSDK REQUIRED)
 #find_package(AlexaSmartScreenSDK REQUIRED)
 
 find_package(Asio REQUIRED)
+pkg_check_modules(PC_EVDEV libevdev REQUIRED)
+
+find_path(EVDEV_INCLUDE_DIR libevdev/libevdev.h
+          HINTS ${PC_EVDEV_INCLUDE_DIRS} ${PC_EVDEV_INCLUDEDIR})
+find_library(EVDEV_LIBRARY
+        NAMES evdev libevdev)
 
 set(AVS_NAME "AVS" CACHE STRING "The component name")
 set(AVS_PLATFORM "rpi3" CACHE STRING "Platform name (currently only rpi3)")
@@ -100,7 +106,8 @@ target_include_directories(${LIBRARY_NAME} PUBLIC
      ${THUNDER_INCLUDE_DIRS}
      Impl/
      ${ALEXA_CLIENT_SDK_INCLUDES}
-     ${ALEXA_SMART_SCREEN_SDK_INCLUDES})
+     ${ALEXA_SMART_SCREEN_SDK_INCLUDES}
+     ${EVDEV_INCLUDE_DIR} ${LIBUDEV_INCLUDE_DIRECTORIES})
 
 target_link_libraries(${LIBRARY_NAME}
     PRIVATE
@@ -109,7 +116,8 @@ target_link_libraries(${LIBRARY_NAME}
         ${ALEXA_SMART_SCREEN_SDK_LIBRARIES}
         APLClient
         LibIPCServerSampleApp
-        Communication)
+        Communication
+        ${EVDEV_LIBRARY})
 
 if(GSTREAMER_FOUND)
     target_include_directories(${LIBRARY_NAME} PUBLIC ${GSTREAMER_INCLUDES})

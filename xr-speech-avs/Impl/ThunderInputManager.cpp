@@ -167,6 +167,11 @@ void ThunderInputManager::receive(const std::string& contextId, const std::strin
         XLOGD_ERROR("VoiceToApps vtaFlag not initialized...");
         return;
     }
+    
+    rapidjson::Document doc;
+    if(parseJSONString(message, &doc)==true) {
+        handleVSKDirective(doc);
+    }
 
     std::string key = "\"namespace\":\"SpeechSynthesizer\",\"name\":\"Speak\"";
     if (std::string::npos != message.find(key, 0)) {
@@ -180,14 +185,65 @@ void ThunderInputManager::receive(const std::string& contextId, const std::strin
     if (std::string::npos != message.find(key,0)) {
         processJsonBuffer(message);
     }
-    key = "\"namespace\":\"Alexa.KeypadController\",\"name\":\"SendKeystroke\"";
-    if (std::string::npos != message.find(key,0)) {
-        processJsonBuffer(message);
-    }
     key = "\"namespace\":\"Alexa.PlaybackController\"";
     if (std::string::npos != message.find(key,0)) {
         processJsonBuffer(message);
     }
+}
+
+//Parses the input directive, retrieves header, namespace & payload values and handles the conditions
+int ThunderInputManager::handleVSKDirective(const rapidjson::Document &document)
+{
+    // Get 'directive'.
+    rapidjson::Value::ConstMemberIterator VSK_dIt;
+    if (!findJSONNode(document, "directive", &VSK_dIt)) {
+        XLOGD_ERROR( "parseVSKHeader ERR: reason=directiveTagMissing");
+        return -1;
+    }
+    // Get 'header'
+    rapidjson::Value::ConstMemberIterator VSK_hdrIt;
+    if (!findJSONNode(VSK_dIt->value, "header", &VSK_hdrIt)) {
+        XLOGD_ERROR( "parseVSKHeader ERR: reason=headerTagMissing");
+        return -1;
+    }
+    // Extract 'namespace'
+    std::string hdrNameSpace;
+    if (!retrieveValue(VSK_hdrIt->value, "namespace", &hdrNameSpace)) {
+        XLOGD_ERROR( "parseVSKHeader ERR: reason=namespaceTagMissing");
+        return -1;
+    }
+    // Extract 'doc[header][name]'
+    std::string hdrName;
+    if (!retrieveValue(VSK_hdrIt->value, "name", &hdrName)) {
+        XLOGD_ERROR( "parseVSKHeader ERR: reason=nameTagMissing");
+        return -1;
+    }
+    // Extract 'payload'
+    std::string payload;
+    if (!retrieveValue(VSK_dIt->value, "payload", &payload)) {
+        XLOGD_ERROR( " ERR: reason=payloadTagMissing");
+    }
+
+    if((hdrNameSpace.compare("Alexa.KeypadController")) == 0)
+    {
+        rapidjson::Document payloadDoc;
+        if (!parseJSONString(payload, &payloadDoc)) {
+            return -1;
+        }
+        if(hdrName.compare("SendKeystroke") == 0) {
+            std::string keyStroke;
+            if(!retrieveValue(payloadDoc, "keystroke", &keyStroke)){
+                return -1;
+            }
+            XLOGD_DEBUG( "Handle VSKDirective keystroke %s",keyStroke.c_str());
+            if(!keyInput.keyPressRelease(keyStroke))
+            {
+                XLOGD_DEBUG( "keyPressRelease returned error.");
+            }
+        }
+    }
+    
+    return 0;
 }
 
 void ThunderInputManager::NotifyDialogUXStateChanged(DialogUXState newState)
