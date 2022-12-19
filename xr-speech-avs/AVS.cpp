@@ -193,8 +193,6 @@ bool Voice_send_msg_to_server(const char *msg)
     std::string AuthHeader = AVS_HTTP_AUTH_HEADER;
     rapidjson::Value::ConstMemberIterator Payload_It;
     rapidjson::Value::ConstMemberIterator Event_It;
-    rapidjson::Value::ConstMemberIterator Endpoint_It;
-    rapidjson::Value::ConstMemberIterator Scope_It;
 
     EventEndpoint.append(AVS_EVENT_ENDPOINT_PATH);
 
@@ -213,23 +211,16 @@ bool Voice_send_msg_to_server(const char *msg)
             XLOGD_ERROR("parse msgPayload ERR: reason=EventTagMissing\n");
             return false;
         }
-        // extract endpoint
-        if (!findJSONNode(Event_It->value, "endpoint", &Endpoint_It)) {
-            XLOGD_ERROR("parse msgPayload ERR: reason=EndpointTagMissing\n");
-            return false;
+        if (AvsSmartScreen) {
+            BearerToken = AvsSmartScreen->GetBearerToken();
+            AuthHeader.append(BearerToken);
+            XLOGD_DEBUG("Auth token ....!!!%s\n", AuthHeader.c_str());
         }
-        if (!findJSONNode(Endpoint_It->value, "scope", &Scope_It)) {
-            XLOGD_ERROR("parse msgPayload ERR: reason=ScopeTagMissing\n");
+        else
+        {
             return false;
         }
 
-        if (!retrieveValue(Scope_It->value, "token", &BearerToken)) {
-            XLOGD_ERROR("parse msgPayload ERR: reason=TokenTagMissing\n");
-            return false;
-        } else {
-            AuthHeader.append(BearerToken);
-            XLOGD_DEBUG("Auth token %s\n", AuthHeader.c_str());
-        }
     } else {
         return false;
     }

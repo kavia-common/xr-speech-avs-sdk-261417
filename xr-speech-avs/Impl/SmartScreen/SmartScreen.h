@@ -57,6 +57,7 @@ class SmartScreen
         alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleAppReturnCode run();
         std::thread AVSAppThread;
         void reset();
+        std::string GetBearerToken();
 
     private:
         bool Init(const std::string alexaClientConfig, const std::string smartScreenConfig);

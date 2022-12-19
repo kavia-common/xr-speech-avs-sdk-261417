@@ -1195,6 +1195,11 @@ void SmartScreen::Data(const uint32_t sequenceNo, const uint8_t data[], const ui
     }
 }
 
+std::string SmartScreen::GetBearerToken()
+{
+    return m_lwaAdapter->getAuthToken();
+}
+
 alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleAppReturnCode SmartScreen::run() 
 {
     return m_guiClient->run();
