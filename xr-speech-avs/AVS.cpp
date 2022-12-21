@@ -48,19 +48,11 @@ int get_avs_gateway(char* DBpath);
 
 void AVSIPCAppThreadFun(void)
 {
-    std::thread::id threadID = std::this_thread::get_id();
-    alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleAppReturnCode returnCode = alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleAppReturnCode::OK;
-    do {
-        if (AvsSmartScreen && AvsSmartScreen->Initialize()) {
-            XLOGD_DEBUG("[%lu] Thread AVS Initialized\n", std::hash<std::thread::id>()(threadID));
-            returnCode = AvsSmartScreen->run();
-            XLOGD_DEBUG("[%lu] AVS run exited...invoking AVS reset.\n", std::hash<std::thread::id>()(threadID));
-            AvsSmartScreen->reset();
-        } else {
-            XLOGD_ERROR("[%lu] SmartScreen object or AvsSmartScreen->Initialize() failed.", std::hash<std::thread::id>()(threadID));
-            returnCode = alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleAppReturnCode::RESTART;
-        }
-    } while (alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleAppReturnCode::RESTART == returnCode);
+    if(AvsSmartScreen)
+    {
+        AvsSmartScreen->Initialize();
+        //AvsSmartScreen.reset();
+    }
 }
 
 void AVS_Initialize()
@@ -81,7 +73,6 @@ void AVS_Initialize()
 void AVS_DeInitialize()
 {
     if (AvsSmartScreen) {
-        AvsSmartScreen->reset();
         if (!AvsSmartScreen->Deinitialize()) {
             XLOGD_ERROR("AvsSmartScreen->Deinitialize() failed.");
         }
@@ -193,9 +184,7 @@ bool Voice_send_msg_to_server(const char *msg)
     std::string AuthHeader = AVS_HTTP_AUTH_HEADER;
     rapidjson::Value::ConstMemberIterator Payload_It;
     rapidjson::Value::ConstMemberIterator Event_It;
-
     EventEndpoint.append(AVS_EVENT_ENDPOINT_PATH);
-
     if (parseJSONString(payload, &doc) == true) {
         if (!retrieveValue(doc, "msgPayload", &curlData)) {
             XLOGD_ERROR("parse msgPayload ERR: reason=msgPayloadTagMissing\n");
@@ -220,11 +209,9 @@ bool Voice_send_msg_to_server(const char *msg)
         {
             return false;
         }
-
     } else {
         return false;
     }
-
     if (!(curlData.empty())) {
         CURL * curl = NULL;
         CURLcode res;
@@ -237,7 +224,6 @@ bool Voice_send_msg_to_server(const char *msg)
         headers = curl_slist_append(headers, AuthHeader.c_str());
         headers = curl_slist_append(headers, AVS_HTTP_TYPE_HEADER);
         curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-
         curl_easy_setopt(curl, CURLOPT_URL, EventEndpoint.c_str());
         curl_easy_setopt(curl, CURLOPT_POSTFIELDS, curlData.c_str());
         res = curl_easy_perform(curl);
@@ -255,7 +241,6 @@ bool Voice_send_msg_to_server(const char *msg)
     } else {
         return false;
     }
-
     return true;
 }
 

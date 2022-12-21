@@ -51,18 +51,16 @@ class SmartScreen
         }
 
     public:
-        bool Initialize();
+        void Initialize();
         bool Deinitialize();
         skillmapper::voiceToApps vta;
-        alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleAppReturnCode run();
         std::thread AVSAppThread;
-        void reset();
+        bool CreataDataStream();
+        bool InitThunderInputManager();
         std::string GetBearerToken();
 
     private:
-        bool Init(const std::string alexaClientConfig, const std::string smartScreenConfig);
         bool InitSDKLogs(const string& logLevel);
-        bool JsonConfigToStream(std::vector<std::shared_ptr<std::istream>>& streams, const std::string& configFile);
 
     public:
         void Start();
