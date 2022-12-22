@@ -49,6 +49,7 @@ set(AVS_SMART_SCREEN_CONFIG "${AVS_DATA_PATH}/${AVS_NAME}/SmartScreenSDKConfig.j
 set(AVS_LOG_LEVEL "DEBUG9" CACHE STRING "Default log level for the SDK")
 set(AVS_ENABLE_SMART_SCREEN_SUPPORT ON CACHE BOOL "Compile in the Smart Screen support")
 set(AVS_ENABLE_VIDEO_CONTROLLERS ON CACHE BOOL "Compile with video skill support")
+set(AVS_SKILL_HANDLER_FROM_UI ON CACHE BOOL "Support to handle video sills from UI")
 
 # TODO: remove me ;)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fdiagnostics-color=always")
@@ -85,6 +86,10 @@ endif()
 
 if(AVS_ENABLE_SMART_SCREEN_SUPPORT)
     add_definitions(-DENABLE_SMART_SCREEN_SUPPORT)
+endif()
+
+if(AVS_SKILL_HANDLER_FROM_UI)
+    add_definitions(-DSKILL_HANDLER_FROM_UI)
 endif()
 
 if(AVS_ALEXA_CLIENT_CONFIG)

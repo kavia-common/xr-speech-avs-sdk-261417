@@ -173,22 +173,26 @@ void ThunderInputManager::receive(const std::string& contextId, const std::strin
         handleVSKDirective(doc);
     }
 
-    std::string key = "\"namespace\":\"SpeechSynthesizer\",\"name\":\"Speak\"";
-    if (std::string::npos != message.find(key, 0)) {
-        vta.curlCmdSendOnRcvMsg(message);
-    }
-    key = "\"namespace\":\"Alexa.ApiGateway\",\"name\":\"SetGateway\"";
+    std::string key = "\"namespace\":\"Alexa.ApiGateway\",\"name\":\"SetGateway\"";
     if (std::string::npos != message.find(key, 0)) {
         set_avs_gateway(message.c_str());
     }
+
+#ifndef SKILL_HANDLER_FROM_UI
+    key = "\"namespace\":\"SpeechSynthesizer\",\"name\":\"Speak\"";
+    if (std::string::npos != message.find(key, 0)) {
+            vta.curlCmdSendOnRcvMsg(message);
+    }
     key = "\"namespace\":\"Alexa.Launcher\",\"name\":\"LaunchTarget\"";
     if (std::string::npos != message.find(key,0)) {
-        processJsonBuffer(message);
+            processJsonBuffer(message);
     }
     key = "\"namespace\":\"Alexa.PlaybackController\"";
     if (std::string::npos != message.find(key,0)) {
-        processJsonBuffer(message);
+            processJsonBuffer(message);
     }
+#endif //SKILL_HANDLER_FROM_UI
+
 }
 
 //Parses the input directive, retrieves header, namespace & payload values and handles the conditions
