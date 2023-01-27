@@ -80,6 +80,11 @@ class ThunderInputManager
         int handleVSKDirective(const rapidjson::Document &document);
         void NotifyDialogUXStateChanged(DialogUXState newState);
 
+        void shutdown(){
+             XLOGD_DEBUG("ThunderInputManager shutdown");
+             keyInput.~virtualkeyinput();
+        }
+
     private:
         std::string playerStateToStr(alexaClientSDK::avsCommon::avs::PlayerActivity state);
         std::string dialogUxStateToStr(DialogUXState state);

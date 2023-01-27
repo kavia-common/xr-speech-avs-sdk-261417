@@ -114,7 +114,9 @@ namespace avsvirtualkeyinput {
             ~virtualkeyinput()
             {
                 std::cout << __func__ << ":" << __LINE__ << std::endl;
-                libevdev_uinput_destroy(ui_device);
+                if(ui_device) {
+                    libevdev_uinput_destroy(ui_device);
+                }
                 if (device) {
                     libevdev_free(device);
                 }

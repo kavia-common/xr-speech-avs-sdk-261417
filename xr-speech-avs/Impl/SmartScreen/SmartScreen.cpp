@@ -98,6 +98,9 @@ void SmartScreen::Initialize()
             }
             returnCode = alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleApplication::run();
             XLOGD_INFO("AVS run exited...invoking AVS reset.\n");
+            if(alexaClientSDK::sampleApplications::ipcServerSampleApp::SampleAppReturnCode::RESTART == returnCode){
+                Deinitialize();
+            }
             //AvsSmartScreen->reset();
         } else {
             XLOGD_ERROR("SmartScreen object or AvsSmartScreen->Initialize() failed.");
@@ -189,6 +192,9 @@ bool SmartScreen::InitSDKLogs(const string& logLevel)
 bool SmartScreen::Deinitialize()
 {
     XLOGD_DEBUG("AVS Deinitialize()");
+    if(m_thunderInputManager){
+       m_thunderInputManager->shutdown();
+    }
     if (m_aplClientBridge) {
         m_aplClientBridge->shutdown();
     }
@@ -211,11 +217,6 @@ bool SmartScreen::Deinitialize()
     
     m_sdkInit.reset();
     
-    if (AVSAppThread.joinable()) {
-        XLOGD_DEBUG("AVSAppThread.joinable(), joining...");
-        AVSAppThread.join();
-    }
-
     return true;
 }
 
@@ -272,3 +273,11 @@ std::string SmartScreen::GetBearerToken()
     return m_authManager->getAuthToken();
 }
 
+void SmartScreen::ResetLogin()
+{
+
+    if(m_interactionManager){
+        m_interactionManager->resetDevice();
+    }
+
+}

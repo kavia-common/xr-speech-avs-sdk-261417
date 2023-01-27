@@ -76,6 +76,12 @@ void AVS_DeInitialize()
         if (!AvsSmartScreen->Deinitialize()) {
             XLOGD_ERROR("AvsSmartScreen->Deinitialize() failed.");
         }
+        
+        if (AvsSmartScreen->AVSAppThread.joinable()) {
+            XLOGD_DEBUG("AVSAppThread.joinable(), joining...");
+            AvsSmartScreen->AVSAppThread.join();
+        }
+
         delete AvsSmartScreen;
     }
 }
@@ -182,8 +188,8 @@ bool Voice_send_msg_to_server(const char *msg)
     std::string curlData = "";
     std::string BearerToken = "";
     std::string AuthHeader = AVS_HTTP_AUTH_HEADER;
+    std::string EventData = "";
     rapidjson::Value::ConstMemberIterator Payload_It;
-    rapidjson::Value::ConstMemberIterator Event_It;
     EventEndpoint.append(AVS_EVENT_ENDPOINT_PATH);
     if (parseJSONString(payload, &doc) == true) {
         if (!retrieveValue(doc, "msgPayload", &curlData)) {
@@ -196,9 +202,17 @@ bool Voice_send_msg_to_server(const char *msg)
             return false;
         }
         // extract event
-        if (!findJSONNode(Payload_It->value, "event", &Event_It)) {
+        if (!retrieveValue(Payload_It->value, "event", &EventData)) {
             XLOGD_ERROR("parse msgPayload ERR: reason=EventTagMissing\n");
             return false;
+        }
+        if(strcmp(EventData.c_str(),"ResetAVS") == 0){
+           XLOGD_INFO("AVS Reset Login....!!!\n");
+
+           if (AvsSmartScreen) {
+              AvsSmartScreen->ResetLogin();
+           }
+           return true; 
         }
         if (AvsSmartScreen) {
             BearerToken = AvsSmartScreen->GetBearerToken();
@@ -227,7 +241,7 @@ bool Voice_send_msg_to_server(const char *msg)
         curl_easy_setopt(curl, CURLOPT_URL, EventEndpoint.c_str());
         curl_easy_setopt(curl, CURLOPT_POSTFIELDS, curlData.c_str());
         res = curl_easy_perform(curl);
-        /* Check for errors */
+        // Check for errors
         if (res != CURLE_OK){
             XLOGD_ERROR("curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
             curl_easy_cleanup(curl);

@@ -66,6 +66,7 @@ class SmartScreen
         void Start();
         void Stop();
         void Data(const uint32_t sequenceNo, const uint8_t data[], const uint16_t length);
+        void ResetLogin();
 
     private:
         std::shared_ptr<ThunderInputManager> m_thunderInputManager;
