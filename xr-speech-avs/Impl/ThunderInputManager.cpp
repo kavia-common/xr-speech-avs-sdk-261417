@@ -126,7 +126,15 @@ void ThunderInputManager::onPlayerActivityChanged (alexaClientSDK::avsCommon::av
 
 void ThunderInputManager::onDialogUXStateChanged(DialogUXState newState)
 {
-    sendStateReport("dialog",dialogUxStateToStr(newState));
+
+    std::string param;
+    param.append("{\"dialogUX\":\"");
+    param.append(dialogUxStateToStr(newState));
+    param.append("\",\"audio\":\"");
+    param.append(isAudioPlaying() ? "playing" : "stopped");
+    param.append("\"}");
+
+    sendStateReport("dialog",param);
     NotifyDialogUXStateChanged(newState);
 }
 
@@ -317,7 +325,8 @@ void ThunderInputManager::onLogout()
 void ThunderInputManager::onAuthStateChange(AuthObserverInterface::State newState, AuthObserverInterface::Error newError)
 {
     m_limitedInteraction = m_limitedInteraction || (newState == AuthObserverInterface::State::UNRECOVERABLE_ERROR);
-    sendStateReport("authendication",authStateToStr(newState));
+    std:string state_param = "\"" + authStateToStr(newState) + "\"";
+    sendStateReport("authendication",state_param);
 }
 
 void ThunderInputManager::onCapabilitiesStateChange(
@@ -369,8 +378,8 @@ void ThunderInputManager::sendStateReport(std::string state_reporter, std::strin
     std::string param;
     param.append("{\"state_reporter\":\"");
     param.append(state_reporter);
-    param.append("\",\"state\":\"");
+    param.append("\",\"state\":");
     param.append(state);
-    param.append("\"}");
+    param.append("}");
     avs_server_msg(param.c_str(), (unsigned long)param.length());
 }
