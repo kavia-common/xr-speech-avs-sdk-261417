@@ -124,14 +124,14 @@
     // By default the "autoaudiosink" element is used in the pipeline.  This element automatically selects the best sink
     // to use based on the configuration in the system.  But sometimes the wrong sink is selected and that prevented sound
     // from being played.  A new configuration is added where the audio sink can be specified for their system.
-    // "gstreamerMediaPlayer":{
-    //     "outputConversion":{
-    //         "rate":16000,
-    //         "format":"S16LE",
-    //         "channels":1
-    //     },
-    //     "audioSink":"autoaudiosink"
-    // },
+     "gstreamerMediaPlayer":{
+         "outputConversion":{
+             "rate":"48000",
+             "format":"S16LE",
+             "channels":"1"
+         },
+         "audioSink":"alsasink"
+     },
 
     // Example of specifiying curl options that is different from the default values used by libcurl.
     "libcurlUtils":{
