@@ -32,6 +32,7 @@
 #include <rapidjson/document.h>
 
 #include <acsdk/Sample/InteractionManager/InteractionManager.h>
+#include <AVSCommon/SDKInterfaces/ConnectionStatusObserverInterface.h>
 #include <AVSCommon/SDKInterfaces/MessageObserverInterface.h>
 #include <AVSCommon/SDKInterfaces/CapabilitiesObserverInterface.h>
 #include <acsdk/Sample/TemplateRuntime/TemplateRuntimePresentationAdapterObserverInterface.h>
@@ -52,7 +53,8 @@ class ThunderInputManager
     public alexaClientSDK::sampleApplications::common::TemplateRuntimePresentationAdapterObserverInterface,
     public alexaClientSDK::templateRuntimeInterfaces::TemplateRuntimeObserverInterface,
     public alexaClientSDK::acsdkAudioPlayerInterfaces::AudioPlayerObserverInterface,
-    public alexaClientSDK::avsCommon::sdkInterfaces::MessageObserverInterface
+    public alexaClientSDK::avsCommon::sdkInterfaces::MessageObserverInterface,
+    public alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface
 {
     public:
         static std::unique_ptr<ThunderInputManager> create(std::shared_ptr<alexaClientSDK::sampleApplications::common::InteractionManager> interactionManager);
@@ -95,6 +97,7 @@ class ThunderInputManager
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
         ThunderInputManager(std::shared_ptr<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager> guiManager);
 #endif
+        void onConnectionStatusChanged(const alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status status, const alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::ChangedReason reason) override;
         void onAuthStateChange(AuthObserverInterface::State newState, AuthObserverInterface::Error newError) override;
         void onCapabilitiesStateChange (CapabilitiesDelegateObserverInterface::State newState, CapabilitiesDelegateObserverInterface::Error newError, const std::vector< std::string > &addedOrUpdatedEndpointIds, const std::vector< std::string > &deletedEndpointIds) override;
 

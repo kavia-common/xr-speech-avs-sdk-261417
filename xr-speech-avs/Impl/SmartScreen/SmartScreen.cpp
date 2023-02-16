@@ -151,6 +151,7 @@ bool SmartScreen::InitThunderInputManager()
     m_defaultClient->addMessageObserver(m_thunderInputManager);
     m_defaultClient->addAlexaDialogStateObserver(m_thunderInputManager);
     m_defaultClient->addAudioPlayerObserver(m_thunderInputManager);
+    m_defaultClient->addConnectionObserver(m_thunderInputManager);
         
     return true;
         
