@@ -138,6 +138,20 @@ void ThunderInputManager::onDialogUXStateChanged(DialogUXState newState)
     NotifyDialogUXStateChanged(newState);
 }
 
+void ThunderInputManager::onConnectionStatusChanged(const alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status status, const alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::ChangedReason reason)
+{
+
+     std::string alexaState;
+    if (status == alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::DISCONNECTED) {
+        alexaState = "\"DISCONNECTED\"";
+    } else if (status == alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::PENDING) {
+        alexaState = "\"CONNECTING\"";
+    } else if (status == alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status::CONNECTED) {
+        alexaState = "\"CONNECTED\"";
+    }
+    sendStateReport("alexa",alexaState);
+    XLOGD_DEBUG("onConnectionStatusChanged: %s ...\n", alexaState.c_str());
+}
 void ThunderInputManager::renderTemplateCard(const std::string& jsonPayload)
 {
     if (!m_vtaFlag) {
