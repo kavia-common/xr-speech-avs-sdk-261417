@@ -135,7 +135,11 @@ void ThunderInputManager::onDialogUXStateChanged(DialogUXState newState)
     param.append("\"}");
 
     sendStateReport("dialog",param);
+    
+#ifndef OVERLAY_HANDLER_FROM_UI
     NotifyDialogUXStateChanged(newState);
+#endif
+
 }
 
 void ThunderInputManager::onConnectionStatusChanged(const alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status status, const alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::ChangedReason reason)
