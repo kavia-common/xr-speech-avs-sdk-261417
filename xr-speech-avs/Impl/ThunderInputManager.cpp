@@ -269,6 +269,17 @@ int ThunderInputManager::handleVSKDirective(const rapidjson::Document &document)
         }
     }
     
+    if((hdrNameSpace.compare("Alexa.PlaybackController")) == 0)
+    {
+        
+        XLOGD_DEBUG( "Handle VSKDirective keystroke %s",hdrName.c_str());
+        if(!keyInput.keyPressRelease(hdrName))
+        {
+            XLOGD_DEBUG( "keyPressRelease returned error.");
+        }
+            
+    }
+    
     return 0;
 }
 

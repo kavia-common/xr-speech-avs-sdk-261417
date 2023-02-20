@@ -85,6 +85,15 @@ namespace avsvirtualkeyinput {
                 keys.insert(make_pair("BACK", KEY_BACKSPACE)); // KEY_ESC
                 keys.insert(make_pair("PAGE_UP", KEY_PAGEUP));
                 keys.insert(make_pair("PAGE_DOWN", KEY_PAGEDOWN));
+                //playback control keys
+                keys.insert(make_pair("Play", KEY_PLAY));
+                keys.insert(make_pair("Pause", KEY_PAUSE));
+                keys.insert(make_pair("Rewind", KEY_REWIND));
+                keys.insert(make_pair("FastForward", KEY_FASTFORWARD));
+                keys.insert(make_pair("Next", KEY_NEXTSONG));
+                keys.insert(make_pair("Previous", KEY_PREVIOUSSONG));
+                keys.insert(make_pair("StartOver", KEY_RESTART));
+                
 
                 device = libevdev_new();
                 if (device) {
