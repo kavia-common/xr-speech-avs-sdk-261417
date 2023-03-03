@@ -46,6 +46,7 @@ ThunderInputManager::ThunderInputManager(std::shared_ptr<alexaClientSDK::sampleA
 , m_playerState{alexaClientSDK::avsCommon::avs::PlayerActivity::IDLE}
 , m_interactionManager{ nullptr }
 , m_guiManager{ nullptr }
+, AlertActive{ false }
 {
     XLOGD_DEBUG("Parsing VoiceToApps LEDs...");
     m_vtaFlag = vta.ioParse();
@@ -365,6 +366,35 @@ void ThunderInputManager::onCapabilitiesStateChange(
         const std::vector< std::string > &deletedEndpointIds)
 {
     m_limitedInteraction = m_limitedInteraction || (newState == CapabilitiesDelegateObserverInterface::State::FATAL_ERROR);
+}
+
+void ThunderInputManager::onAlertStateChange(const alexaClientSDK::acsdkAlertsInterfaces::AlertObserverInterface::AlertInfo& alertInfo)
+{
+     switch (alertInfo.state) {
+
+        case alexaClientSDK::acsdkAlertsInterfaces::AlertObserverInterface::State::STARTED:
+            AlertActive = true;
+            break;
+
+        case alexaClientSDK::acsdkAlertsInterfaces::AlertObserverInterface::State::FOCUS_ENTERED_FOREGROUND:
+            AlertActive = true;
+            break;
+
+        case alexaClientSDK::acsdkAlertsInterfaces::AlertObserverInterface::State::FOCUS_ENTERED_BACKGROUND:
+            AlertActive = true;
+            break;
+            
+        default:
+            AlertActive = false;
+            XLOGD_DEBUG("Alert is not active");
+    }
+       
+}
+
+bool ThunderInputManager::isAlertActive()
+{
+    return AlertActive;
+    
 }
 
 std::string ThunderInputManager::playerStateToStr(alexaClientSDK::avsCommon::avs::PlayerActivity state){

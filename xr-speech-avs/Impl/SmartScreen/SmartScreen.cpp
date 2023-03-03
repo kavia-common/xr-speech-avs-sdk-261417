@@ -152,6 +152,7 @@ bool SmartScreen::InitThunderInputManager()
     m_defaultClient->addAlexaDialogStateObserver(m_thunderInputManager);
     m_defaultClient->addAudioPlayerObserver(m_thunderInputManager);
     m_defaultClient->addConnectionObserver(m_thunderInputManager);
+    m_defaultClient->addAlertsObserver(m_thunderInputManager);
         
     return true;
         
@@ -229,6 +230,18 @@ void SmartScreen::Start()
     if (m_isStarted == true) {
         XLOGD_DEBUG("The audiotransmission is already started. Skipping...");
     } else {
+        
+        //clear if there is any active  alert
+        if(m_thunderInputManager && m_thunderInputManager->isAlertActive()){
+            if(m_defaultClient){
+                m_defaultClient->localStopActiveAlert();
+            }
+            return;
+        }
+        else{
+            XLOGD_ERROR("No Active Alert...!!!");    
+        }
+        
         m_isStarted = true;
 
         if (m_guiManager) {

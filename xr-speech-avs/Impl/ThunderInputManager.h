@@ -38,6 +38,8 @@
 #include <acsdk/Sample/TemplateRuntime/TemplateRuntimePresentationAdapterObserverInterface.h>
 #include <acsdk/TemplateRuntimeInterfaces/TemplateRuntimeObserverInterface.h>
 #include <acsdkAudioPlayerInterfaces/AudioPlayerObserverInterface.h>
+#include <acsdkAlertsInterfaces/AlertObserverInterface.h>
+
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
 #include <IPCServerSampleApp/SampleApplication.h>
 #endif
@@ -54,7 +56,8 @@ class ThunderInputManager
     public alexaClientSDK::templateRuntimeInterfaces::TemplateRuntimeObserverInterface,
     public alexaClientSDK::acsdkAudioPlayerInterfaces::AudioPlayerObserverInterface,
     public alexaClientSDK::avsCommon::sdkInterfaces::MessageObserverInterface,
-    public alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface
+    public alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface,
+    public alexaClientSDK::acsdkAlertsInterfaces::AlertObserverInterface
 {
     public:
         static std::unique_ptr<ThunderInputManager> create(std::shared_ptr<alexaClientSDK::sampleApplications::common::InteractionManager> interactionManager);
@@ -81,6 +84,8 @@ class ThunderInputManager
 
         int handleVSKDirective(const rapidjson::Document &document);
         void NotifyDialogUXStateChanged(DialogUXState newState);
+        
+        bool isAlertActive();
 
         void shutdown(){
              XLOGD_DEBUG("ThunderInputManager shutdown");
@@ -100,11 +105,14 @@ class ThunderInputManager
         void onConnectionStatusChanged(const alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status status, const alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::ChangedReason reason) override;
         void onAuthStateChange(AuthObserverInterface::State newState, AuthObserverInterface::Error newError) override;
         void onCapabilitiesStateChange (CapabilitiesDelegateObserverInterface::State newState, CapabilitiesDelegateObserverInterface::Error newError, const std::vector< std::string > &addedOrUpdatedEndpointIds, const std::vector< std::string > &deletedEndpointIds) override;
+        void onAlertStateChange(const alexaClientSDK::acsdkAlertsInterfaces::AlertObserverInterface::AlertInfo& alertInfo) override;
 
         std::shared_ptr<alexaClientSDK::sampleApplications::common::InteractionManager> m_interactionManager;
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
         std::shared_ptr<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager> m_guiManager;
 #endif
         std::atomic_bool m_limitedInteraction;
+        
+        bool AlertActive;
 };
 
