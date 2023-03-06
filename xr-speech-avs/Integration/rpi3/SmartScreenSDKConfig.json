@@ -142,6 +142,11 @@
             }
         }
     ],
+    "templateRuntimeCapabilityAgent": {
+      // Timeouts corresponding to display card lifespan. Use -1 to disable timeout 
+      "displayCardAudioPlaybackFinishedTimeout" : 5000,
+      "displayCardAudioPlaybackStoppedPausedTimeout" : 5000
+    },
     "sampleClientConfig" : {
         "version": "1.0.0",
         "description": "TV PTT Device - Fullscreen + Lower Third Panel",
