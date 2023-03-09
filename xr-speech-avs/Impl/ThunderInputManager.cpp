@@ -47,6 +47,8 @@ ThunderInputManager::ThunderInputManager(std::shared_ptr<alexaClientSDK::sampleA
 , m_interactionManager{ nullptr }
 , m_guiManager{ nullptr }
 , AlertActive{ false }
+, m_currentDialogUXState{"unknown"}
+, m_GUIActivityState{"UNKNOWN"}
 {
     XLOGD_DEBUG("Parsing VoiceToApps LEDs...");
     m_vtaFlag = vta.ioParse();
@@ -133,14 +135,36 @@ void ThunderInputManager::onDialogUXStateChanged(DialogUXState newState)
     param.append(dialogUxStateToStr(newState));
     param.append("\",\"audio\":\"");
     param.append(isAudioPlaying() ? "playing" : "stopped");
+    param.append("\",\"gui\":\"");
+    param.append(m_GUIActivityState);
     param.append("\"}");
-
+    m_currentDialogUXState = dialogUxStateToStr(newState);
     sendStateReport("dialog",param);
     
 #ifndef OVERLAY_HANDLER_FROM_UI
     NotifyDialogUXStateChanged(newState);
 #endif
 
+}
+
+void ThunderInputManager::onGUIActivityEventReceived(const std::string& source, const alexaClientSDK::avsCommon::sdkInterfaces::GUIActivityEvent& activityEvent)
+{
+    static GUIActivityEvent current_activityEvent = GUIActivityEvent::UNKNOWN;
+    if((source.compare("APLCommandExecution") == 0) && (current_activityEvent != activityEvent)){
+        XLOGD_DEBUG( "GUI APL Change Event Recieved.");
+        current_activityEvent = activityEvent;
+        m_GUIActivityState = alexaClientSDK::avsCommon::sdkInterfaces::guiActivityEventToString(activityEvent);
+        std::string param;
+        param.append("{\"dialogUX\":\"");
+        param.append(m_currentDialogUXState);
+        param.append("\",\"audio\":\"");
+        param.append(isAudioPlaying() ? "playing" : "stopped");
+        param.append("\",\"gui\":\"");
+        param.append(m_GUIActivityState);
+        param.append("\"}");
+
+        sendStateReport("dialog",param);       
+    }
 }
 
 void ThunderInputManager::onConnectionStatusChanged(const alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::Status status, const alexaClientSDK::avsCommon::sdkInterfaces::ConnectionStatusObserverInterface::ChangedReason reason)

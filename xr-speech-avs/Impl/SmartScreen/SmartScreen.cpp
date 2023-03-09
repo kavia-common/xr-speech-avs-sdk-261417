@@ -153,6 +153,7 @@ bool SmartScreen::InitThunderInputManager()
     m_defaultClient->addAudioPlayerObserver(m_thunderInputManager);
     m_defaultClient->addConnectionObserver(m_thunderInputManager);
     m_defaultClient->addAlertsObserver(m_thunderInputManager);
+    m_activityEventNotifier->addObserver(m_thunderInputManager);
         
     return true;
         
