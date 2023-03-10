@@ -26,7 +26,6 @@
 #include <IPCServerSampleApp/SampleApplication.h>
 #include "ThunderVoiceHandler.h"
 #include "ThunderInputManager.h"
-
 #include <VoiceToApps/VoiceToApps.h>
 #include <VoiceToApps/VideoSkillInterface.h>
 
@@ -41,6 +40,7 @@ class SmartScreen
               , m_isStarted(false)
               , m_thunderInputManager(nullptr)
               , m_thunderVoiceHandler(nullptr)
+              , speakerManagerInterface(nullptr)
         {
         }
 
@@ -67,12 +67,14 @@ class SmartScreen
         void Stop();
         void Data(const uint32_t sequenceNo, const uint8_t data[], const uint16_t length);
         void ResetLogin();
+        void ChangeVolume(int8_t volume,bool mute);
 
     private:
         std::shared_ptr<ThunderInputManager> m_thunderInputManager;
         std::shared_ptr<ThunderVoiceHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>> m_thunderVoiceHandler;
         std::shared_ptr<alexaClientSDK::avsCommon::avs::AudioInputStream::Writer> v_writer;
         std::shared_ptr<InteractionHandler<alexaClientSDK::sampleApplications::ipcServerSampleApp::gui::GUIManager>> aspInputInteractionHandler;
+        std::shared_ptr<alexaClientSDK::avsCommon::sdkInterfaces::SpeakerManagerInterface> speakerManagerInterface;
         bool m_isStarted;
 };
 

@@ -189,7 +189,12 @@ bool Voice_send_msg_to_server(const char *msg)
     std::string BearerToken = "";
     std::string AuthHeader = AVS_HTTP_AUTH_HEADER;
     std::string EventData = "";
+    std::string NameSpaceData = "";
     rapidjson::Value::ConstMemberIterator Payload_It;
+    rapidjson::Value::ConstMemberIterator Event_It;
+    rapidjson::Value::ConstMemberIterator Header_It;
+
+
     EventEndpoint.append(AVS_EVENT_ENDPOINT_PATH);
     if (parseJSONString(payload, &doc) == true) {
         if (!retrieveValue(doc, "msgPayload", &curlData)) {
@@ -214,6 +219,65 @@ bool Voice_send_msg_to_server(const char *msg)
            }
            return true; 
         }
+        // check for volumechange event
+        if (!findJSONNode(Payload_It->value, "event", &Event_It)) {
+            XLOGD_ERROR("parse Header ERR: reason=HeaderTagMissing\n");
+            return false;
+        }
+        
+        if (!findJSONNode(Event_It->value, "header", &Header_It)) {
+            XLOGD_ERROR("parse Header ERR: reason=HeaderTagMissing\n");
+            return false;
+        }
+        
+        if (!retrieveValue(Header_It->value, "namespace", &NameSpaceData)) {
+            XLOGD_ERROR("parse Namespace ERR: reason=NamespaceTagMissing\n");
+            return false;
+        }
+        
+        if(strcmp(NameSpaceData.c_str(),"Speaker") == 0){
+           XLOGD_INFO("Change speaker setting....!!!\n");
+           
+            int64_t volume = 0;
+            bool mute;
+            rapidjson::Value::ConstMemberIterator EventPayload_It;
+            rapidjson::Value::ConstMemberIterator Volume_It;
+            rapidjson::Value::ConstMemberIterator Mute_It;
+            
+            if (!findJSONNode(Event_It->value, "payload", &EventPayload_It)) {
+                XLOGD_ERROR("parse payload ERR: reason=PayloadTagMissing\n");
+                return false;
+            }
+            
+            if (!findJSONNode(EventPayload_It->value, "volume", &Volume_It)) {
+                XLOGD_ERROR("parse Volume ERR: reason=VolumeTagMissing\n");
+                return false;
+            }
+            if (Volume_It->value.IsInt64()) {
+                volume = Volume_It->value.GetInt64();
+            }
+            else{
+                return false;
+            }
+
+            if (!findJSONNode(EventPayload_It->value, "muted", &Mute_It)) {
+                XLOGD_ERROR("parse Muted ERR: reason=MutedTagMissing\n");
+                return false;
+            }
+            
+            if (Mute_It->value.IsBool()) {
+                mute = Mute_It->value.GetBool();
+            }
+            else{
+                return false;
+            }
+
+            if (AvsSmartScreen) {
+                AvsSmartScreen->ChangeVolume((int8_t)volume,mute);
+            }
+            return true; 
+        }
+        
         if (AvsSmartScreen) {
             BearerToken = AvsSmartScreen->GetBearerToken();
             AuthHeader.append(BearerToken);

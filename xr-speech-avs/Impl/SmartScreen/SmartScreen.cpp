@@ -38,6 +38,8 @@
 #include <Audio/AudioFactory.h>
 #include <DefaultClient/DefaultClientBuilder.h>
 #include <acsdkAuthorization/AuthorizationManager.h>
+#include <AVSCommon/SDKInterfaces/SpeakerManagerInterface.h>
+#include <AVSCommon/SDKInterfaces/ChannelVolumeInterface.h>
 
 /// The amount of audio data to keep in the ring buffer.
 static const std::chrono::seconds AMOUNT_OF_AUDIO_DATA_IN_BUFFER = std::chrono::seconds(15);
@@ -145,6 +147,8 @@ bool SmartScreen::InitThunderInputManager()
         XLOGD_ERROR("Failed to create m_thunderInputManager");
         return false;
     }
+    
+    speakerManagerInterface = m_defaultClient->getSpeakerManager();
         
     m_authManager->addAuthObserver(m_thunderInputManager);
     m_defaultClient->addRegistrationObserver(m_thunderInputManager);
@@ -285,6 +289,32 @@ void SmartScreen::Data(const uint32_t sequenceNo, const uint8_t data[], const ui
 std::string SmartScreen::GetBearerToken()
 {
     return m_authManager->getAuthToken();
+}
+
+void SmartScreen::ChangeVolume(int8_t volume,bool mute)
+{
+    static bool current_mute_status = false;
+    static int8_t current_volume = volume + 1;
+    
+    alexaClientSDK::avsCommon::sdkInterfaces::SpeakerManagerInterface::NotificationProperties properties;
+    
+    if(mute != current_mute_status)
+    {
+        //set mute
+        XLOGD_DEBUG("Set Mute...");
+        current_mute_status = mute;
+        speakerManagerInterface->setVolume(alexaClientSDK::avsCommon::sdkInterfaces::ChannelVolumeInterface::Type::AVS_SPEAKER_VOLUME,mute,properties);
+        speakerManagerInterface->setVolume(alexaClientSDK::avsCommon::sdkInterfaces::ChannelVolumeInterface::Type::AVS_ALERTS_VOLUME,mute,properties);
+    }
+    if((volume != current_volume ) && (volume >= 0) && (volume <= 100))
+    {
+        //set volume
+        XLOGD_DEBUG("Set volume %d...",volume);
+        current_volume = volume;
+        speakerManagerInterface->setVolume(alexaClientSDK::avsCommon::sdkInterfaces::ChannelVolumeInterface::Type::AVS_SPEAKER_VOLUME,volume,properties);
+        speakerManagerInterface->setVolume(alexaClientSDK::avsCommon::sdkInterfaces::ChannelVolumeInterface::Type::AVS_ALERTS_VOLUME,volume,properties);
+    }
+    
 }
 
 void SmartScreen::ResetLogin()
