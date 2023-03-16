@@ -158,7 +158,9 @@ bool SmartScreen::InitThunderInputManager()
     m_defaultClient->addConnectionObserver(m_thunderInputManager);
     m_defaultClient->addAlertsObserver(m_thunderInputManager);
     m_activityEventNotifier->addObserver(m_thunderInputManager);
-        
+
+    m_guiClient->set_auth_msg_handler(&avs_server_msg);
+
     return true;
         
 }
