@@ -306,8 +306,10 @@ void SmartScreen::ChangeVolume(int8_t volume,bool mute)
         //set mute
         XLOGD_DEBUG("Set Mute...");
         current_mute_status = mute;
-        speakerManagerInterface->setVolume(alexaClientSDK::avsCommon::sdkInterfaces::ChannelVolumeInterface::Type::AVS_SPEAKER_VOLUME,mute,properties);
-        speakerManagerInterface->setVolume(alexaClientSDK::avsCommon::sdkInterfaces::ChannelVolumeInterface::Type::AVS_ALERTS_VOLUME,mute,properties);
+        speakerManagerInterface->setMute(alexaClientSDK::avsCommon::sdkInterfaces::ChannelVolumeInterface::Type::AVS_SPEAKER_VOLUME,mute,properties);
+        #ifdef SYNC_VOL_CHANGE_WITH_ALERT
+        speakerManagerInterface->setMute(alexaClientSDK::avsCommon::sdkInterfaces::ChannelVolumeInterface::Type::AVS_ALERTS_VOLUME,mute,properties);
+        #endif
     }
     if((volume != current_volume ) && (volume >= 0) && (volume <= 100))
     {
@@ -315,7 +317,9 @@ void SmartScreen::ChangeVolume(int8_t volume,bool mute)
         XLOGD_DEBUG("Set volume %d...",volume);
         current_volume = volume;
         speakerManagerInterface->setVolume(alexaClientSDK::avsCommon::sdkInterfaces::ChannelVolumeInterface::Type::AVS_SPEAKER_VOLUME,volume,properties);
+        #ifdef SYNC_VOL_CHANGE_WITH_ALERT
         speakerManagerInterface->setVolume(alexaClientSDK::avsCommon::sdkInterfaces::ChannelVolumeInterface::Type::AVS_ALERTS_VOLUME,volume,properties);
+        #endif
     }
     
 }

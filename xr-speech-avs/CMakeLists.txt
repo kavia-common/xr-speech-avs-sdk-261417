@@ -51,6 +51,7 @@ set(AVS_ENABLE_SMART_SCREEN_SUPPORT ON CACHE BOOL "Compile in the Smart Screen s
 set(AVS_ENABLE_VIDEO_CONTROLLERS ON CACHE BOOL "Compile with video skill support")
 set(AVS_SKILL_HANDLER_FROM_UI ON CACHE BOOL "Support to handle video sills from UI")
 set(AVS_OVERLAY_HANDLER_FROM_UI OFF CACHE BOOL "Support to handle video sills from UI")
+set(AVS_SYNC_VOL_CHANGE_WITH_ALERT OFF CACHE BOOL "Support to Alert volume sync")
 
 # TODO: remove me ;)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fdiagnostics-color=always")
@@ -95,6 +96,10 @@ endif()
 
 if(AVS_OVERLAY_HANDLER_FROM_UI)
     add_definitions(-DOVERLAY_HANDLER_FROM_UI)
+endif()
+
+if(AVS_SYNC_VOL_CHANGE_WITH_ALERT)
+    add_definitions(-DSYNC_VOL_CHANGE_WITH_ALERT)
 endif()
 
 if(AVS_ALEXA_CLIENT_CONFIG)
