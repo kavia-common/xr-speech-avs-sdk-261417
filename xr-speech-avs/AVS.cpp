@@ -28,6 +28,9 @@
 
 #include <curl/curl.h>
 #include <rapidjson/document.h>
+#include <rapidjson/istreamwrapper.h>
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/filereadstream.h>
 #include <VoiceToApps/VideoSkillJsonUtils.h>
 #include <IPCServerSampleApp/SampleApplicationReturnCodes.h>
 #if defined(ENABLE_SMART_SCREEN_SUPPORT)
@@ -39,12 +42,35 @@
 #define AVS_EVENT_ENDPOINT_PATH "/v3/events"
 #define AVS_HTTP_AUTH_HEADER "Authorization: Bearer "
 #define AVS_HTTP_TYPE_HEADER "Content-Type: application/json"
-#define AVS_MISC_DB_PATH "/root/AVS/db/miscDatabase.db"
 
 std::string AvsGatewayURL("https://api.amazonalexa.com");
 SmartScreen *AvsSmartScreen;
 
 int get_avs_gateway(char* DBpath);
+
+char* getAVSmiscDatabase(void)
+{
+    using namespace rapidjson;
+    std::string avsMiscDB("");
+
+    XLOGD_ERROR("Parsing '%s' for miscDatabase.db\n", ALEXA_CLIENT_CONFIG);
+    std::ifstream ifs (ALEXA_CLIENT_CONFIG, std::ifstream::in);
+
+    if (ifs.is_open()) {
+        IStreamWrapper isw { ifs };
+        Document doc {};
+        doc.ParseStream(isw);
+
+        if (!doc.HasParseError() && doc.IsObject()
+                && doc.HasMember("miscDatabase") && doc["miscDatabase"].IsObject()
+                && doc["miscDatabase"].GetObject().HasMember("databaseFilePath")) {
+            const Value& miscDatabase = doc["miscDatabase"];
+            avsMiscDB = miscDatabase["databaseFilePath"].GetString();
+            XLOGD_ERROR("Got miscDatabase databaseFilePath as '%s'\n", avsMiscDB.c_str());
+        }
+    }
+    return (char*)avsMiscDB.c_str();
+}
 
 void AVSIPCAppThreadFun(void)
 {
@@ -66,8 +92,8 @@ void AVS_Initialize()
             AvsSmartScreen->AVSAppThread = std::thread(AVSIPCAppThreadFun);
         }
     }
-
-    get_avs_gateway(AVS_MISC_DB_PATH);
+    XLOGD_ERROR("Using AVS_MISC_DB_PATH as '%s'\n", getAVSmiscDatabase());
+    get_avs_gateway(getAVSmiscDatabase());
 }
 
 void AVS_DeInitialize()
