@@ -123,8 +123,20 @@ void ThunderInputManager::onPlayerActivityChanged (alexaClientSDK::avsCommon::av
     }
 
     std::cout << std::endl;
+#ifndef OVERLAY_HANDLER_FROM_UI
     vta.handleAudioPlayerStateChangeNotification(smState);
+#endif
     //sendStateReport("player",playerStateToStr(state));
+    std::string param;
+    param.append("{\"dialogUX\":\"");
+    param.append(m_currentDialogUXState);
+    param.append("\",\"audio\":\"");
+    param.append(isAudioPlaying() ? "playing" : "stopped");
+    param.append("\",\"gui\":\"");
+    param.append(m_GUIActivityState);
+    param.append("\"}");
+
+    sendStateReport("dialog",param);
 }
 
 void ThunderInputManager::onDialogUXStateChanged(DialogUXState newState)
