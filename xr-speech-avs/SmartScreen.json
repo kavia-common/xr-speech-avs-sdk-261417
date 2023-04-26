@@ -6,7 +6,7 @@
   "Graphics",
   "Internet"
  ],
- "autostart":true,
+ "autostart":false,
  "resumed":true,
  "persistentpathpostfix":"SmartScreen",
  "configuration":{
