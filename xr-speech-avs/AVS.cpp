@@ -38,6 +38,7 @@
 #endif
 
 #include "AVS.h"
+#include "avs_sdt/avs_sdt.h"
 
 #define AVS_EVENT_ENDPOINT_PATH "/v3/events"
 #define AVS_HTTP_AUTH_HEADER "Authorization: Bearer "
@@ -243,6 +244,14 @@ bool Voice_send_msg_to_server(const char *msg)
            if (AvsSmartScreen) {
               AvsSmartScreen->ResetLogin();
            }
+           return true; 
+        }
+        if(strcmp(EventData.c_str(),"Skip Alexa Login") == 0){
+           XLOGD_INFO("AVS skip Login....!!!\n");
+
+           std::string param = "{\"state_reporter\":\"login\",\"state\":\"User request to disable Alexa\"}";
+           avs_server_msg(param.c_str(), (unsigned long)param.length());
+           
            return true; 
         }
         // check for volumechange event
