@@ -52,11 +52,14 @@ set(AVS_ENABLE_VIDEO_CONTROLLERS ON CACHE BOOL "Compile with video skill support
 set(AVS_SKILL_HANDLER_FROM_UI ON CACHE BOOL "Support to handle video sills from UI")
 set(AVS_OVERLAY_HANDLER_FROM_UI OFF CACHE BOOL "Support to handle video sills from UI")
 set(AVS_SYNC_VOL_CHANGE_WITH_ALERT OFF CACHE BOOL "Support to Alert volume sync")
+set(AVS_SDT_WS_PORT "1234" CACHE STRING "Default port for SDT WS")
+set(AVS_NP_SERVER_ADDR "localhost" CACHE STRING "Default Nopoll websocket server addr")
+set(AVS_NP_LISTEN_ADDR "0.0.0.0" CACHE STRING "Default Nopoll listener addr")
 
 # TODO: remove me ;)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fdiagnostics-color=always")
 
-set(LIBRARY_NAME xr-speech-avs)
+set(BINARY_NAME xr-avs)
 string(TOLOWER ${NAMESPACE} STORAGE_DIRECTORY)
 
 if(GSTREAMER_FOUND)
@@ -68,17 +71,16 @@ add_definitions(-DRAPIDJSON_HAS_STDSTRING)
 set(AVS_SMARTSCREEN_SOURCES)
 list(APPEND AVS_SMARTSCREEN_SOURCES
         AVS.cpp
-	./avs_sdt/avs_sdt.c
+        nopoll_listener.cpp
 	./Impl/ThunderInputManager.cpp
 	./Impl/ThunderLogger.cpp
 	./Impl/SmartScreen/SmartScreen.cpp
 )
 
-add_library(${LIBRARY_NAME}
-    SHARED
-        ${AVS_SMARTSCREEN_SOURCES})
+#add_library(${LIBRARY_NAME} ${AVS_SMARTSCREEN_SOURCES})
+add_executable(${BINARY_NAME} ${AVS_SMARTSCREEN_SOURCES})
 
-set_target_properties(${LIBRARY_NAME} PROPERTIES
+set_target_properties(${BINARY_NAME} PROPERTIES
     CXX_STANDARD 11
     CXX_STANDARD_REQUIRED YES)
 
@@ -114,9 +116,22 @@ if(AVS_LOG_LEVEL)
     add_definitions(-DLOG_LEVEL="${AVS_LOG_LEVEL}")
 endif()
 
-add_subdirectory("Integration")
+if(AVS_SDT_WS_PORT)
+    add_definitions(-DSDT_WS_PORT="${AVS_SDT_WS_PORT}")
+endif()
 
-target_include_directories(${LIBRARY_NAME} PUBLIC
+if(AVS_NP_SERVER_ADDR)
+    add_definitions(-DNP_SERVER_ADDR="${AVS_NP_SERVER_ADDR}")
+endif()
+
+if(AVS_NP_LISTEN_ADDR)
+    add_definitions(-DNP_LISTEN_ADDR="${AVS_NP_LISTEN_ADDR}")
+endif()
+
+add_subdirectory("Integration")
+add_subdirectory("avs_sdt")
+
+target_include_directories(${BINARY_NAME} PUBLIC
      ${AVSDSDK_INCLUDE_DIRS}
      ${THUNDER_INCLUDE_DIRS}
      Impl/
@@ -124,7 +139,7 @@ target_include_directories(${LIBRARY_NAME} PUBLIC
      ${ALEXA_SMART_SCREEN_SDK_INCLUDES}
      ${EVDEV_INCLUDE_DIR} ${LIBUDEV_INCLUDE_DIRECTORIES})
 
-target_link_libraries(${LIBRARY_NAME}
+target_link_libraries(${BINARY_NAME}
     PRIVATE
         ${NAMESPACE}Definitions::${NAMESPACE}Definitions
         ${ALEXA_CLIENT_SDK_LIBRARIES}
@@ -135,8 +150,8 @@ target_link_libraries(${LIBRARY_NAME}
         ${EVDEV_LIBRARY})
 
 if(GSTREAMER_FOUND)
-    target_include_directories(${LIBRARY_NAME} PUBLIC ${GSTREAMER_INCLUDES})
-    target_link_libraries(${LIBRARY_NAME}
+    target_include_directories(${BINARY_NAME} PUBLIC ${GSTREAMER_INCLUDES})
+    target_link_libraries(${BINARY_NAME}
         PRIVATE
             ${GSTREAMER_LIBRARIES}
             MediaPlayer)
@@ -144,12 +159,12 @@ if(GSTREAMER_FOUND)
 endif()
 
 if(ASIO_FOUND)
-    target_include_directories(${LIBRARY_NAME} PRIVATE Asio::Asio)
+    target_include_directories(${BINARY_NAME} PRIVATE Asio::Asio)
     add_definitions(-DASIO_STANDALONE)
 else()
     message(FATAL_ERROR "MISSING Asio (Standalone) Library")
 endif()
 
-install(TARGETS ${LIBRARY_NAME}
-    DESTINATION lib/)
+install(TARGETS ${BINARY_NAME}
+    DESTINATION bin/)
 

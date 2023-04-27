@@ -22,7 +22,8 @@
  */
 
 #include <cstdlib>
-#include <stdint.h>
+#include <cstdint>
+#include <sys/types.h>
 #include <sqlite3.h>
 #include <thread>
 
@@ -38,7 +39,7 @@
 #endif
 
 #include "AVS.h"
-#include "avs_sdt/avs_sdt.h"
+#include "nopoll_listener.h"
 
 #define AVS_EVENT_ENDPOINT_PATH "/v3/events"
 #define AVS_HTTP_AUTH_HEADER "Authorization: Bearer "
@@ -127,12 +128,14 @@ void Voice_Stop()
     }
 }
 
+
 void Voice_Data(const uint32_t seq, const uint8_t dataBuffer[], const uint16_t length)
 {
     if (AvsSmartScreen) {
         AvsSmartScreen->Data(seq, dataBuffer, length);
     }
 }
+
 
 void set_avs_gateway(const char *GatewayURL)
 {
@@ -355,5 +358,18 @@ bool Voice_send_msg_to_server(const char *msg)
         return false;
     }
     return true;
+}
+
+void avs_server_msg(const char *message, unsigned long length)
+{
+    char json_msg[length+30];
+    bzero(json_msg,sizeof(json_msg));
+    snprintf(json_msg, sizeof(json_msg), "{\"xr_speech_avs\":%s}", message);
+    
+    if(!(no_poll_send_msg(json_msg,(unsigned long)strlen(json_msg))))
+    {
+        XLOGD_ERROR("send server msg failed\n");
+    }
+    
 }
 

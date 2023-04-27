@@ -152,7 +152,7 @@ void ThunderInputManager::onDialogUXStateChanged(DialogUXState newState)
     param.append("\"}");
     m_currentDialogUXState = dialogUxStateToStr(newState);
     sendStateReport("dialog",param);
-    
+    XLOGD_DEBUG( "On dialog ux change %s",param.c_str());
 #ifndef OVERLAY_HANDLER_FROM_UI
     NotifyDialogUXStateChanged(newState);
 #endif

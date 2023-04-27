@@ -36,9 +36,11 @@
 #include <sys/wait.h>
 #include <signal.h>
 
-#include "../AVS.h"
-
+//#include "../AVS.h"
+#include "nopoll_client.h"
 #define AVS_SDT_IDENTIFIER (0xC11FB9C2)
+
+bool client_initialized = false;
 
 avs_sdt_obj_t *avs_obj = NULL;
 
@@ -77,7 +79,8 @@ avs_sdt_object_t avs_sdt_create(const avs_sdt_params_t *params)
     avs_obj->mask_pii       = params->mask_pii;
     avs_obj->user_data      = params->user_data;
 
-    AVS_Initialize();
+    //AVS_Initialize();
+    client_initialized = Initialize_Client();
 
     return(avs_obj);
 }
@@ -120,7 +123,8 @@ int avs_recv_audiodata(unsigned char* data, uint32_t size)
     if (sizeof(audio_buffer) >= size) {
         memcpy(audio_buffer, data, size);
         /***AVS DATA***/
-        Voice_Data(0, audio_buffer, length);
+        //Voice_Data(0, audio_buffer, length);
+        no_poll_send_bin_msg(audio_buffer, (unsigned long) length);
         retStatus = 0;
     } else {
         XLOGD_ERROR("Data discarded; overflow ? (recevied/allocated:%d/%d)", size, sizeof(audio_buffer));
@@ -149,7 +153,8 @@ void avs_sdt_destroy(avs_sdt_object_t object)
         return;
     }
     XLOGD_DEBUG("Calling AVS_DeInitialize()");
-    AVS_DeInitialize();
+    //AVS_DeInitialize();
+    Deinitialize_client();
     obj->identifier = 0;
     free(obj);
 }
@@ -157,7 +162,19 @@ void avs_sdt_destroy(avs_sdt_object_t object)
 void avs_sdt_handler_session_begin(void *data, const uuid_t uuid, xrsr_src_t src, uint32_t dst_index, xrsr_keyword_detector_result_t *detector_result, xrsr_session_config_out_t *config_out, xrsr_session_config_in_t *config_in, rdkx_timestamp_t *timestamp, const char *transcription_in)
 {
     XLOGD_DEBUG(" Begin avs sdt session .....");
-
+    
+    if(!client_initialized){
+        client_initialized = Initialize_Client();
+    }
+    
+    if(!Check_Connection_Status())
+    {
+        if(!retrigger_connection())
+        {
+            XLOGD_ERROR("Connection retrigger failed....");
+        }
+    }
+    
     avs_sdt_obj_t *obj = (avs_sdt_obj_t *)data;
     if (!avs_sdt_object_is_valid(obj)) {
         XLOGD_ERROR("invalid object");
@@ -213,7 +230,9 @@ void avs_sdt_handler_stream_begin(void *data, const uuid_t uuid, xrsr_src_t src,
     }
 
     /***AVS VOICE START***/
-    Voice_Start();
+    //Voice_Start();
+    char *msg_buff = "{\"msgType\":\"init\"}";
+    no_poll_send_text_msg(msg_buff,strlen(msg_buff));
 }
 
 void avs_sdt_handler_stream_kwd(void *data, const uuid_t uuid, rdkx_timestamp_t *timestamp)
@@ -246,7 +265,9 @@ void avs_sdt_handler_stream_end(void *data, const uuid_t uuid, xrsr_stream_stats
     }
 
     /***AVS VOICE STOP***/
-    Voice_Stop();
+    //Voice_Stop();
+    char *msg_buff = "{\"msgType\":\"endOfStream\"}";
+    no_poll_send_text_msg(msg_buff,strlen(msg_buff));
 }
 
 void avs_sdt_handler_connected(void *data, const uuid_t uuid, xrsr_handler_send_t send, void *param, rdkx_timestamp_t *timestamp)
@@ -286,17 +307,19 @@ void avs_server_msg(const char *message, unsigned long length)
         XLOGD_ERROR("invalid object");
         return;
     }
-    char json_msg[length+30];
-    bzero(json_msg,sizeof(json_msg));
-    snprintf(json_msg, sizeof(json_msg), "{\"xr_speech_avs\":%s}", message);
+    //char json_msg[length+30];
+    //bzero(json_msg,sizeof(json_msg));
+    //snprintf(json_msg, sizeof(json_msg), "{\"xr_speech_avs\":%s}", message);
 
     if (avs_obj->handlers.msg != NULL) {
-        avs_obj->handlers.msg(json_msg, (unsigned long)strlen(json_msg), avs_obj->user_data);
+        avs_obj->handlers.msg(message, length, avs_obj->user_data);
     }
 }
 
 bool avs_sdt_send_msg(const char *msg)
 {
-    return Voice_send_msg_to_server(msg);
+    //return true;
+    //return Voice_send_msg_to_server(msg);
+    return no_poll_send_text_msg(msg,strlen(msg));
 }
 

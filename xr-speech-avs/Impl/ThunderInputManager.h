@@ -22,7 +22,7 @@
  */
 
 #pragma once
-#include "../avs_sdt/avs_sdt.h"
+//#include "../avs_sdt/avs_sdt.h"
 #include "../AVS.h"
 #include "VirtualKeyboard.h"
 #include <VoiceToApps/VoiceToApps.h>

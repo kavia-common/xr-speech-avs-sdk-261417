@@ -22,7 +22,7 @@
  */
 
 #pragma once
-
+#include <cstdint>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -35,6 +35,7 @@ void Voice_Stop();
 void Voice_Data(const uint32_t seq,const uint8_t dataBuffer[], const uint16_t length);
 bool Voice_send_msg_to_server(const char *msg);
 void set_avs_gateway(const char *GatewayURL);
+void avs_server_msg(const char *message, unsigned long length);
 
 #ifdef __cplusplus
 }

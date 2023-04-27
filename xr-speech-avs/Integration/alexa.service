@@ -1,0 +1,32 @@
+#
+# This file is systemd script for launching the alexa service
+# at boot time.
+#
+# Enable alexa to start on boot:
+#         systemctl enable alexa.service
+#
+# Start alexa immediately:
+#         systemctl start alexa.service
+#
+# Stop alexa:
+#         systemctl stop alexa.service
+#
+# Status:
+#         systemctl status alexa.service
+
+[Unit]
+Description=RDK alexa daemon
+Wants=ctrlm-main.service
+After=securemount.service
+Before=ctrlm-main.service
+
+[Service]
+Type=simple
+Restart=always
+# time to sleep before restarting a service
+RestartSec=5s
+ExecStart=/usr/bin/xr-avs --noconsole
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
