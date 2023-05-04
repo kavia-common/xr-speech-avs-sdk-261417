@@ -29,7 +29,7 @@
   "diskcachedir":"/tmp/data/.cache/SmartScreen",
   "height":1080,
   "width":1920,
-  "clientidentifier":"wst-htmlapp",
+  "clientidentifier":"wst-smartscreen",
   "localstorageenabled":false,
   "localstorage":"/opt/configs/rdkservices/SmartScreen",
   "localstoragesize":100,
@@ -38,6 +38,7 @@
   "watchdogchecktimeoutinseconds":10,
   "watchdoghangthresholdtinseconds":60,
   "loadblankpageonsuspendenabled":false,
+  "webaudio":true,
   "root":{
    "mode":"Local",
    "locator":"libWPEFrameworkWebKitBrowserImpl.so"
