@@ -142,6 +142,12 @@
             }
         }
     ],
+    "presentationOptions": {
+      // Timeouts corresponding to presentation lifespan. Use -1 to disable timeout
+      "shortPresentationTimeoutMs" : 3000,
+      "transientPresentationTimeoutMs" : 3000,
+      "longPresentationTimeoutMs" : 3000
+    },
     "templateRuntimeCapabilityAgent": {
       // Timeouts corresponding to display card lifespan. Use -1 to disable timeout 
       "displayCardAudioPlaybackFinishedTimeout" : 5000,
