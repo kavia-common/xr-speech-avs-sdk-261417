@@ -49,6 +49,7 @@ ThunderInputManager::ThunderInputManager(std::shared_ptr<alexaClientSDK::sampleA
 , AlertActive{ false }
 , m_currentDialogUXState{"unknown"}
 , m_GUIActivityState{"UNKNOWN"}
+, m_GUIManagerActivityState{"UNKNOWN"}
 {
     XLOGD_DEBUG("Parsing VoiceToApps LEDs...");
     m_vtaFlag = vta.ioParse();
@@ -132,8 +133,10 @@ void ThunderInputManager::onPlayerActivityChanged (alexaClientSDK::avsCommon::av
     param.append(m_currentDialogUXState);
     param.append("\",\"audio\":\"");
     param.append(isAudioPlaying() ? "playing" : "stopped");
-    param.append("\",\"gui\":\"");
+    param.append("\",\"guiAPL\":\"");
     param.append(m_GUIActivityState);
+    param.append("\",\"guiManager\":\"");
+    param.append(m_GUIManagerActivityState);
     param.append("\"}");
 
     sendStateReport("dialog",param);
@@ -147,8 +150,10 @@ void ThunderInputManager::onDialogUXStateChanged(DialogUXState newState)
     param.append(dialogUxStateToStr(newState));
     param.append("\",\"audio\":\"");
     param.append(isAudioPlaying() ? "playing" : "stopped");
-    param.append("\",\"gui\":\"");
+    param.append("\",\"guiAPL\":\"");
     param.append(m_GUIActivityState);
+    param.append("\",\"guiManager\":\"");
+    param.append(m_GUIManagerActivityState);
     param.append("\"}");
     m_currentDialogUXState = dialogUxStateToStr(newState);
     sendStateReport("dialog",param);
@@ -161,18 +166,40 @@ void ThunderInputManager::onDialogUXStateChanged(DialogUXState newState)
 
 void ThunderInputManager::onGUIActivityEventReceived(const std::string& source, const alexaClientSDK::avsCommon::sdkInterfaces::GUIActivityEvent& activityEvent)
 {
-    static GUIActivityEvent current_activityEvent = GUIActivityEvent::UNKNOWN;
-    if((source.compare("APLCommandExecution") == 0) && (current_activityEvent != activityEvent)){
+    static GUIActivityEvent APL_current_activityEvent = GUIActivityEvent::UNKNOWN;
+    static GUIActivityEvent GuiManager_current_activityEvent = GUIActivityEvent::UNKNOWN;
+
+    if((source.compare("APLCommandExecution") == 0) && (APL_current_activityEvent != activityEvent)){
         XLOGD_DEBUG( "GUI APL Change Event Recieved.");
-        current_activityEvent = activityEvent;
+        APL_current_activityEvent = activityEvent;
         m_GUIActivityState = alexaClientSDK::avsCommon::sdkInterfaces::guiActivityEventToString(activityEvent);
         std::string param;
         param.append("{\"dialogUX\":\"");
         param.append(m_currentDialogUXState);
         param.append("\",\"audio\":\"");
         param.append(isAudioPlaying() ? "playing" : "stopped");
-        param.append("\",\"gui\":\"");
+        param.append("\",\"guiAPL\":\"");
         param.append(m_GUIActivityState);
+        param.append("\",\"guiManager\":\"");
+        param.append(m_GUIManagerActivityState);
+        param.append("\"}");
+
+        sendStateReport("dialog",param);       
+    }
+    
+    if((source.compare("GUIManager") == 0) && (GuiManager_current_activityEvent != activityEvent)){
+        XLOGD_DEBUG( "GUI APL Change Event Recieved.");
+        GuiManager_current_activityEvent = activityEvent;
+        m_GUIManagerActivityState = alexaClientSDK::avsCommon::sdkInterfaces::guiActivityEventToString(activityEvent);
+        std::string param;
+        param.append("{\"dialogUX\":\"");
+        param.append(m_currentDialogUXState);
+        param.append("\",\"audio\":\"");
+        param.append(isAudioPlaying() ? "playing" : "stopped");
+        param.append("\",\"guiAPL\":\"");
+        param.append(m_GUIManagerActivityState);
+        param.append("\",\"guiManager\":\"");
+        param.append(m_GUIManagerActivityState);
         param.append("\"}");
 
         sendStateReport("dialog",param);       
@@ -195,13 +222,16 @@ void ThunderInputManager::onConnectionStatusChanged(const alexaClientSDK::avsCom
 }
 void ThunderInputManager::renderTemplateCard(const std::string& jsonPayload)
 {
+
+    XLOGD_DEBUG("VoiceToApps template card: %s ...\n", jsonPayload.c_str());
+    
+#ifndef OVERLAY_HANDLER_FROM_UI   
     if (!m_vtaFlag) {
         XLOGD_DEBUG("VoiceToApps vtaFlag not initialized...");
         return;
-    }
-
-    XLOGD_DEBUG("VoiceToApps template card: %s ...\n", jsonPayload.c_str());
+    }    
     vta.curlCmdSendOnRcvMsg(jsonPayload);
+#endif
 }
 
 void  ThunderInputManager::renderPlayerInfoCard (const std::string &jsonPayload,

@@ -121,6 +121,7 @@ class ThunderInputManager
         
         std::string m_currentDialogUXState;
         std::string m_GUIActivityState;
+        std::string m_GUIManagerActivityState;
         
         
         bool AlertActive;
