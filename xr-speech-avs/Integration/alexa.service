@@ -17,10 +17,12 @@
 [Unit]
 Description=RDK alexa daemon
 Wants=ctrlm-main.service
-After=securemount.service
+After=securemount.service udev.service
 Before=ctrlm-main.service
 
 [Service]
+User=avs
+Group=avs
 Type=simple
 Restart=always
 # time to sleep before restarting a service

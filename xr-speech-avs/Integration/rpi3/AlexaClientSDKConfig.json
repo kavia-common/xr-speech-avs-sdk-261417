@@ -1,6 +1,6 @@
 {
     "lwaAuthorization":{
-        "databaseFilePath":"/root/AVS/db/cblAuthDelegate.db"
+        "databaseFilePath":"/opt/secure/AVS/db/cblAuthDelegate.db"
     },
     "deviceInfo":{
         "deviceSerialNumber":"123456",
@@ -10,38 +10,37 @@
         "description": "RDKM_AVS_Project"
     },
     "capabilitiesDelegate":{
-        "databaseFilePath":"/root/AVS/db/capabilitiesDelegate.db"
+        "databaseFilePath":"/opt/secure/AVS/db/capabilitiesDelegate.db"
     },
     "miscDatabase":{
-        "databaseFilePath":"/root/AVS/db/miscDatabase.db"
+        "databaseFilePath":"/opt/secure/AVS/db/miscDatabase.db"
     },
     "alertsCapabilityAgent":{
-        "databaseFilePath":"/root/AVS/db/alerts.db"
+        "databaseFilePath":"/opt/secure/AVS/db/alerts.db"
     },
     "deviceSettings":{
-        "databaseFilePath":"/root/AVS/db/deviceSettings.db",
+        "databaseFilePath":"/opt/secure/AVS/db/deviceSettings.db",
         "locales":["en-US","en-GB","de-DE","en-IN","en-CA","ja-JP","en-AU","fr-FR","it-IT","es-ES","es-MX","fr-CA",
             "es-US", "hi-IN", "pt-BR"],
-            "defaultLocale":"en-US",
-            "localeCombinations":[
-                ["en-CA", "fr-CA"],
-                ["fr-CA", "en-CA"]
-            ],
-            "defaultTimezone":"America/Vancouver"
+        "defaultLocale":"en-US",
+        "localeCombinations":[
+            ["en-CA", "fr-CA"],
+            ["fr-CA", "en-CA"]
+        ],
+        "defaultTimezone":"America/Vancouver"
     },
     "bluetooth" : {
-        "databaseFilePath":"/root/AVS/db/bluetooth.db"
+        "databaseFilePath":"/opt/secure/AVS/db/bluetooth.db"
     },
     "certifiedSender":{
-        "databaseFilePath":"/root/AVS/db/certifiedSender.db"
+        "databaseFilePath":"/opt/secure/AVS/db/certifiedSender.db"
     },
     "notifications":{
-        "databaseFilePath":"/root/AVS/db/notifications.db"
+        "databaseFilePath":"/opt/secure/AVS/db/notifications.db"
     },
     "sampleApp": {
         "displayCardsSupported":true
     },
-
     "gstreamerMediaPlayer":{
         "outputConversion":{
             "rate":"48000",
@@ -50,11 +49,9 @@
         },
         "audioSink":"alsasink"
     },
-
     "libcurlUtils":{
         "verifyHostsAndPeers":false
     },
-
     "equalizer": {
         "enabled": false,
         "bands": {
@@ -81,4 +78,4 @@
         "maxLevel": 6,
         "defaultDelta": 1
     }
-}
+ }
