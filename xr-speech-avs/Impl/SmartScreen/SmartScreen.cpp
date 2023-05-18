@@ -324,6 +324,26 @@ void SmartScreen::ChangeVolume(int8_t volume,bool mute)
     
 }
 
+void SmartScreen::ChangeDeviceSettings(char* setting_type, std::string value)
+{
+    
+    if(m_interactionManager){
+        if(strcmp(setting_type,"locale") == 0)
+        {
+            m_interactionManager->setLocale({value});
+        }
+        else if(strcmp(setting_type,"timezone") == 0)
+        {
+            m_interactionManager->setTimeZone(value);
+        }
+        else
+        {
+            XLOGD_ERROR("Invalid device setting type");
+        }
+    }
+
+}
+
 void SmartScreen::ResetLogin()
 {
 

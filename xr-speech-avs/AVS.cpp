@@ -45,17 +45,24 @@
 #define AVS_HTTP_AUTH_HEADER "Authorization: Bearer "
 #define AVS_HTTP_TYPE_HEADER "Content-Type: application/json"
 
+#define GATEWAY_SQL_QRY_CMD "SELECT * FROM avsGatewayManager_verificationState;"
+#define LOCALE_SQL_QRY_CMD "SELECT * FROM 'deviceSettings' Where Key = 'System.locales'"
+#define TIMEZONE_SQL_QRY_CMD "SELECT * FROM 'deviceSettings' Where Key = 'System::timeZone'"
+
 std::string AvsGatewayURL("https://api.amazonalexa.com");
+std::string DefaultLocale;
+std::string DefaultTimeZone;
 SmartScreen *AvsSmartScreen;
 
-int get_avs_gateway(char* DBpath);
+int qry_sql_db(char* DBpath, char* sql_cmd, char* clbck_data);
+bool handle_device_settings(const rapidjson::Value& jsonNode);
 
-char* getAVSmiscDatabase(void)
+char* getClientConfigValue(char* key_field, char* member_name)
 {
     using namespace rapidjson;
-    std::string avsMiscDB("");
-
-    XLOGD_ERROR("Parsing '%s' for miscDatabase.db\n", ALEXA_CLIENT_CONFIG);
+    static std::string avsDB("");
+    avsDB.clear();
+    XLOGD_DEBUG("Parsing '%s' for %s db path\n", key_field, ALEXA_CLIENT_CONFIG);
     std::ifstream ifs (ALEXA_CLIENT_CONFIG, std::ifstream::in);
 
     if (ifs.is_open()) {
@@ -64,14 +71,32 @@ char* getAVSmiscDatabase(void)
         doc.ParseStream(isw);
 
         if (!doc.HasParseError() && doc.IsObject()
-                && doc.HasMember("miscDatabase") && doc["miscDatabase"].IsObject()
-                && doc["miscDatabase"].GetObject().HasMember("databaseFilePath")) {
-            const Value& miscDatabase = doc["miscDatabase"];
-            avsMiscDB = miscDatabase["databaseFilePath"].GetString();
-            XLOGD_ERROR("Got miscDatabase databaseFilePath as '%s'\n", avsMiscDB.c_str());
+                && doc.HasMember(key_field) && doc[key_field].IsObject()
+                && doc[key_field].GetObject().HasMember(member_name)) {
+            const Value& Database = doc[key_field];
+            if(Database[member_name].IsString()){
+                avsDB = Database[member_name].GetString();
+            }
+            else if((Database[member_name].IsObject()) || (Database[member_name].IsArray())){
+                StringBuffer stringBuffer;
+                Writer<StringBuffer> writer(stringBuffer);
+                if (Database[member_name].Accept(writer)) {
+                    avsDB = stringBuffer.GetString();
+                }
+            }
+            else if (Database[member_name].IsInt64()) {
+                avsDB = std::to_string(Database[member_name].GetInt64());
+            }
+            else if (Database[member_name].IsBool()) {
+                avsDB = (Database[member_name].GetBool()==true)?"true":"false";
+            }
+            else {
+                XLOGD_ERROR(" ERR, reason=invalidType");
+            }
+            XLOGD_DEBUG("Got member %s value as '%s'\n", member_name, avsDB.c_str());
         }
     }
-    return (char*)avsMiscDB.c_str();
+    return (char*)avsDB.c_str();
 }
 
 void AVSIPCAppThreadFun(void)
@@ -94,8 +119,8 @@ void AVS_Initialize()
             AvsSmartScreen->AVSAppThread = std::thread(AVSIPCAppThreadFun);
         }
     }
-    XLOGD_ERROR("Using AVS_MISC_DB_PATH as '%s'\n", getAVSmiscDatabase());
-    get_avs_gateway(getAVSmiscDatabase());
+    XLOGD_INFO("Using AVS_MISC_DB_PATH as '%s'\n", getClientConfigValue("miscDatabase", "databaseFilePath"));
+    qry_sql_db(getClientConfigValue("miscDatabase", "databaseFilePath"),GATEWAY_SQL_QRY_CMD,"gateway_url_qry");
 }
 
 void AVS_DeInitialize()
@@ -169,35 +194,43 @@ static int SqlReadCallback(void* data, int argc, char** argv, char** azColName)
     rapidjson::Document doc;
     std::string value;
 
-    XLOGD_DEBUG("SQL Read Callback!\n");
+    XLOGD_DEBUG("SQL Read Callback data %s !\n",(char*)data);
 
-    if (argc == 2) {
+    if (argc > 1) {
         if (argv[1] != NULL) {
-            value = argv[1];
-            if (parseJSONString(value, &doc) == true) {
-                retrieveValue(doc, "gatewayURL", &AvsGatewayURL);
-                XLOGD_DEBUG("Gateway URL..!!! %s\n", AvsGatewayURL.c_str());
+            if(strcmp((char*)data, "gateway_url_qry") == 0){
+                value = argv[1];
+                if (parseJSONString(value, &doc) == true) {
+                    retrieveValue(doc, "gatewayURL", &AvsGatewayURL);
+                    XLOGD_INFO("Gateway URL..!!! %s\n", AvsGatewayURL.c_str());
+                }
+            }
+            else if(strcmp((char*)data, "locale_qry") == 0){
+                DefaultLocale.clear();
+                DefaultLocale = argv[1];
+                XLOGD_INFO("Default locale..!!! %s\n", DefaultLocale.c_str());
+            }
+            else if(strcmp((char*)data, "timezone_qry") == 0){
+                DefaultTimeZone.clear();
+                DefaultTimeZone = argv[1];
+                XLOGD_INFO("Default time zone..!!! %s\n", DefaultTimeZone.c_str());
             }
         }
     }
     return 0;
 }
 
-int get_avs_gateway(char* DBpath)
+int qry_sql_db(char* DBpath, char* sql_cmd, char* clbck_data)
 {
     sqlite3* DB = nullptr;
     int ret = 0;
-    string data("CALLBACK FUNCTION");
-    string sql("SELECT * FROM avsGatewayManager_verificationState;");
-
+    XLOGD_DEBUG("\n db path %s, sql cmd %s, dta %s !\n",DBpath,sql_cmd,clbck_data);
     ret = sqlite3_open(DBpath, &DB);
     if (!ret) {
         XLOGD_DEBUG("Opened Database Successfully!\n");
-        int rc = sqlite3_exec(DB, sql.c_str(), SqlReadCallback, (void*)data.c_str(), NULL);
+        int rc = sqlite3_exec(DB, sql_cmd, SqlReadCallback, (void*)clbck_data, NULL);
         if (rc != SQLITE_OK) {
             XLOGD_ERROR("Error SELECT\n");
-            /* Reset to default */
-            AvsGatewayURL = "https://api.amazonalexa.com";
             ret = 0;
         } else {
             XLOGD_DEBUG("Operation OK!\n");
@@ -236,8 +269,13 @@ bool Voice_send_msg_to_server(const char *msg)
             XLOGD_ERROR("parse msgPayload ERR: reason=payloadTagMissing\n");
             return false;
         }
+        if (retrieveValue(Payload_It->value, "DeviceSettings", &EventData)) {
+            XLOGD_DEBUG("AVS DEVICE SETTINGS....!!!\n");
+            return handle_device_settings(Payload_It->value);
+        }
+
         // extract event
-        if (!retrieveValue(Payload_It->value, "event", &EventData)) {
+        else if (!retrieveValue(Payload_It->value, "event", &EventData)) {
             XLOGD_ERROR("parse msgPayload ERR: reason=EventTagMissing\n");
             return false;
         }
@@ -257,63 +295,70 @@ bool Voice_send_msg_to_server(const char *msg)
            
            return true; 
         }
-        // check for volumechange event
-        if (!findJSONNode(Payload_It->value, "event", &Event_It)) {
-            XLOGD_ERROR("parse Header ERR: reason=HeaderTagMissing\n");
-            return false;
-        }
-        
-        if (!findJSONNode(Event_It->value, "header", &Header_It)) {
-            XLOGD_ERROR("parse Header ERR: reason=HeaderTagMissing\n");
-            return false;
-        }
-        
-        if (!retrieveValue(Header_It->value, "namespace", &NameSpaceData)) {
-            XLOGD_ERROR("parse Namespace ERR: reason=NamespaceTagMissing\n");
-            return false;
-        }
-        
-        if(strcmp(NameSpaceData.c_str(),"Speaker") == 0){
-           XLOGD_INFO("Change speaker setting....!!!\n");
-           
-            int64_t volume = 0;
-            bool mute;
-            rapidjson::Value::ConstMemberIterator EventPayload_It;
-            rapidjson::Value::ConstMemberIterator Volume_It;
-            rapidjson::Value::ConstMemberIterator Mute_It;
-            
-            if (!findJSONNode(Event_It->value, "payload", &EventPayload_It)) {
-                XLOGD_ERROR("parse payload ERR: reason=PayloadTagMissing\n");
+        if(Payload_It->value.HasMember("event") && Payload_It->value["event"].IsObject()){
+            XLOGD_INFO("Process event object....!!!\n");
+            // check for volumechange event
+            if (!findJSONNode(Payload_It->value, "event", &Event_It)) {
+                XLOGD_ERROR("parse Header ERR: reason=HeaderTagMissing\n");
                 return false;
             }
             
-            if (!findJSONNode(EventPayload_It->value, "volume", &Volume_It)) {
-                XLOGD_ERROR("parse Volume ERR: reason=VolumeTagMissing\n");
+            if (!findJSONNode(Event_It->value, "header", &Header_It)) {
+                XLOGD_ERROR("parse Header ERR: reason=HeaderTagMissing\n");
                 return false;
             }
-            if (Volume_It->value.IsInt64()) {
-                volume = Volume_It->value.GetInt64();
-            }
-            else{
+            
+            if (!retrieveValue(Header_It->value, "namespace", &NameSpaceData)) {
+                XLOGD_ERROR("parse Namespace ERR: reason=NamespaceTagMissing\n");
                 return false;
             }
+            
+            if(strcmp(NameSpaceData.c_str(),"Speaker") == 0){
+               XLOGD_INFO("Change speaker setting....!!!\n");
+               
+                int64_t volume = 0;
+                bool mute;
+                rapidjson::Value::ConstMemberIterator EventPayload_It;
+                rapidjson::Value::ConstMemberIterator Volume_It;
+                rapidjson::Value::ConstMemberIterator Mute_It;
+                
+                if (!findJSONNode(Event_It->value, "payload", &EventPayload_It)) {
+                    XLOGD_ERROR("parse payload ERR: reason=PayloadTagMissing\n");
+                    return false;
+                }
+                
+                if (!findJSONNode(EventPayload_It->value, "volume", &Volume_It)) {
+                    XLOGD_ERROR("parse Volume ERR: reason=VolumeTagMissing\n");
+                    return false;
+                }
+                if (Volume_It->value.IsInt64()) {
+                    volume = Volume_It->value.GetInt64();
+                }
+                else{
+                    return false;
+                }
 
-            if (!findJSONNode(EventPayload_It->value, "muted", &Mute_It)) {
-                XLOGD_ERROR("parse Muted ERR: reason=MutedTagMissing\n");
-                return false;
-            }
-            
-            if (Mute_It->value.IsBool()) {
-                mute = Mute_It->value.GetBool();
-            }
-            else{
-                return false;
-            }
+                if (!findJSONNode(EventPayload_It->value, "muted", &Mute_It)) {
+                    XLOGD_ERROR("parse Muted ERR: reason=MutedTagMissing\n");
+                    return false;
+                }
+                
+                if (Mute_It->value.IsBool()) {
+                    mute = Mute_It->value.GetBool();
+                }
+                else{
+                    return false;
+                }
 
-            if (AvsSmartScreen) {
-                AvsSmartScreen->ChangeVolume((int8_t)volume,mute);
+                if (AvsSmartScreen) {
+                    AvsSmartScreen->ChangeVolume((int8_t)volume,mute);
+                }
+                return true; 
             }
-            return true; 
+        }
+        else{
+            XLOGD_ERROR("event object not found....!!!\n");
+            return false;
         }
         
         if (AvsSmartScreen) {
@@ -358,6 +403,69 @@ bool Voice_send_msg_to_server(const char *msg)
         return false;
     }
     return true;
+}
+
+bool handle_device_settings(const rapidjson::Value& jsonNode)
+{
+        std::string DS_Value;
+        if (!retrieveValue(jsonNode, "DeviceSettings", &DS_Value)) {
+            XLOGD_ERROR("parse Payload ERR: reason=PayloadTagMissing\n");
+            return false;
+        }
+        
+        if(strcmp(DS_Value.c_str(),"Get Device Settings") == 0){
+           XLOGD_INFO("Get Device setting....!!!\n");
+            qry_sql_db(getClientConfigValue("deviceSettings", "databaseFilePath"),(char*)LOCALE_SQL_QRY_CMD,(char*)"locale_qry");
+            qry_sql_db(getClientConfigValue("deviceSettings", "databaseFilePath"),(char*)TIMEZONE_SQL_QRY_CMD,(char*)"timezone_qry");
+            
+            std::string param;
+            param.append("{\"deviceSettings\":{\"currentLocale\":");
+            param.append(DefaultLocale);
+            param.append(",\"currentTimezone\":");
+            param.append(DefaultTimeZone);
+            param.append(",\"supportedLocales\":");
+            param.append(getClientConfigValue("deviceSettings", "locales"));
+            param.append(",\"supportedLocaleCombinations\":");
+            param.append(getClientConfigValue("deviceSettings", "localeCombinations"));
+            param.append("}}");
+            avs_server_msg(param.c_str(), (unsigned long)param.length());
+        }
+        else if(strcmp(DS_Value.c_str(),"Set Device Settings") == 0){
+            XLOGD_INFO("Set Device setting....!!!\n");
+            rapidjson::Value::ConstMemberIterator Value_It;
+            std::string locale_value;
+            std::string timezone_value;
+            
+            if (!findJSONNode(jsonNode, "values", &Value_It)) {
+                XLOGD_ERROR("parse values ERR: reason=ValuesTagMissing\n");
+                return false;
+            }
+            
+            if (retrieveValue(Value_It->value, "locale", &locale_value)) {
+                if (AvsSmartScreen) {
+                    AvsSmartScreen->ChangeDeviceSettings("locale",locale_value);
+                }
+            }
+            else if (retrieveValue(Value_It->value, "timezone", &timezone_value)) {
+                if (AvsSmartScreen) {
+                    AvsSmartScreen->ChangeDeviceSettings("timezone",timezone_value);
+                }
+            }
+            else
+            {
+                XLOGD_ERROR("Invalid settings param....!!!\n");
+                return false;
+            }
+        
+        }
+        else{
+            XLOGD_ERROR("Invalid Device Settings....!!!\n");
+            return false;
+        }
+
+        return true;
+            
+    
 }
 
 void avs_server_msg(const char *message, unsigned long length)
