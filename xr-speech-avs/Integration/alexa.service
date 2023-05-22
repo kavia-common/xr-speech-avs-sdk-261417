@@ -27,6 +27,7 @@ Type=simple
 Restart=always
 # time to sleep before restarting a service
 RestartSec=5s
+ExecStartPre=/bin/mkdir -m 777 /opt/secure/AVS/db -p
 ExecStart=/usr/bin/xr-avs --noconsole
 Restart=always
 
