@@ -454,6 +454,16 @@ void ThunderInputManager::onAlertStateChange(const alexaClientSDK::acsdkAlertsIn
             AlertActive = false;
             XLOGD_DEBUG("Alert is not active");
     }
+    std::string param;
+    param.append("{\"type\":\"");
+    param.append(alexaClientSDK::acsdkAlertsInterfaces::AlertObserverInterface::typeToString(alertInfo.type));
+    param.append("\",\"currentState\":\"");
+    param.append(alexaClientSDK::acsdkAlertsInterfaces::AlertObserverInterface::stateToString(alertInfo.state));
+    param.append("\",\"active\":");
+    param.append(AlertActive ? "true" : "false");
+    param.append("}");
+
+    sendStateReport("alert",param);     
        
 }
 
