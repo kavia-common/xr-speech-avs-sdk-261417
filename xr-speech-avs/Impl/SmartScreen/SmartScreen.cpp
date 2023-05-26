@@ -344,6 +344,18 @@ void SmartScreen::ChangeDeviceSettings(char* setting_type, std::string value)
 
 }
 
+void SmartScreen::DismissActiveAlert()
+{
+    
+    if(m_thunderInputManager && m_thunderInputManager->isAlertActive()){
+        if(m_defaultClient){
+            m_defaultClient->localStopActiveAlert();
+        }
+    }
+    return;
+
+}
+
 void SmartScreen::ResetLogin()
 {
 

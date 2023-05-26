@@ -69,6 +69,7 @@ class SmartScreen
         void ResetLogin();
         void ChangeVolume(int8_t volume,bool mute);
         void ChangeDeviceSettings(char* setting_type, std::string value);
+        void DismissActiveAlert();
 
     private:
         std::shared_ptr<ThunderInputManager> m_thunderInputManager;

@@ -287,6 +287,14 @@ bool Voice_send_msg_to_server(const char *msg)
            }
            return true; 
         }
+        if(strcmp(EventData.c_str(),"DismissAlert") == 0){
+           XLOGD_INFO("Dismiss Active Alert....!!!\n");
+
+           if (AvsSmartScreen) {
+              AvsSmartScreen->DismissActiveAlert();
+           }
+           return true; 
+        }
         if(strcmp(EventData.c_str(),"Skip Alexa Login") == 0){
            XLOGD_INFO("AVS skip Login....!!!\n");
 
