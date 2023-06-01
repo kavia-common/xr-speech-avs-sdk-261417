@@ -415,64 +415,72 @@ bool Voice_send_msg_to_server(const char *msg)
 
 bool handle_device_settings(const rapidjson::Value& jsonNode)
 {
-        std::string DS_Value;
-        if (!retrieveValue(jsonNode, "DeviceSettings", &DS_Value)) {
-            XLOGD_ERROR("parse Payload ERR: reason=PayloadTagMissing\n");
-            return false;
-        }
-        
-        if(strcmp(DS_Value.c_str(),"Get Device Settings") == 0){
-           XLOGD_INFO("Get Device setting....!!!\n");
-            qry_sql_db(getClientConfigValue("deviceSettings", "databaseFilePath"),(char*)LOCALE_SQL_QRY_CMD,(char*)"locale_qry");
-            qry_sql_db(getClientConfigValue("deviceSettings", "databaseFilePath"),(char*)TIMEZONE_SQL_QRY_CMD,(char*)"timezone_qry");
-            
-            std::string param;
-            param.append("{\"deviceSettings\":{\"currentLocale\":");
-            param.append(DefaultLocale);
-            param.append(",\"currentTimezone\":");
-            param.append(DefaultTimeZone);
-            param.append(",\"supportedLocales\":");
-            param.append(getClientConfigValue("deviceSettings", "locales"));
-            param.append(",\"supportedLocaleCombinations\":");
-            param.append(getClientConfigValue("deviceSettings", "localeCombinations"));
-            param.append("}}");
-            avs_server_msg(param.c_str(), (unsigned long)param.length());
-        }
-        else if(strcmp(DS_Value.c_str(),"Set Device Settings") == 0){
-            XLOGD_INFO("Set Device setting....!!!\n");
-            rapidjson::Value::ConstMemberIterator Value_It;
-            std::string locale_value;
-            std::string timezone_value;
-            
-            if (!findJSONNode(jsonNode, "values", &Value_It)) {
-                XLOGD_ERROR("parse values ERR: reason=ValuesTagMissing\n");
-                return false;
-            }
-            
-            if (retrieveValue(Value_It->value, "locale", &locale_value)) {
-                if (AvsSmartScreen) {
-                    AvsSmartScreen->ChangeDeviceSettings("locale",locale_value);
-                }
-            }
-            else if (retrieveValue(Value_It->value, "timezone", &timezone_value)) {
-                if (AvsSmartScreen) {
-                    AvsSmartScreen->ChangeDeviceSettings("timezone",timezone_value);
-                }
-            }
-            else
-            {
-                XLOGD_ERROR("Invalid settings param....!!!\n");
-                return false;
-            }
-        
-        }
-        else{
-            XLOGD_ERROR("Invalid Device Settings....!!!\n");
-            return false;
-        }
 
-        return true;
+    std::string DS_Value;
+    if (!retrieveValue(jsonNode, "DeviceSettings", &DS_Value)) {
+        XLOGD_ERROR("parse Payload ERR: reason=PayloadTagMissing\n");
+        return false;
+    }
+        
+    if(strcmp(DS_Value.c_str(),"Get Device Settings") == 0){
+        XLOGD_INFO("Get Device setting....!!!\n");
+        qry_sql_db(getClientConfigValue("deviceSettings", "databaseFilePath"),(char*)LOCALE_SQL_QRY_CMD,(char*)"locale_qry");
+        qry_sql_db(getClientConfigValue("deviceSettings", "databaseFilePath"),(char*)TIMEZONE_SQL_QRY_CMD,(char*)"timezone_qry");
             
+        std::string param;
+        param.append("{\"deviceSettings\":{\"currentLocale\":");
+        param.append(DefaultLocale);
+        param.append(",\"currentTimezone\":");
+        param.append(DefaultTimeZone);
+        param.append(",\"supportedLocales\":");
+        param.append(getClientConfigValue("deviceSettings", "locales"));
+        param.append(",\"supportedLocaleCombinations\":");
+        param.append(getClientConfigValue("deviceSettings", "localeCombinations"));
+        param.append("}}");
+        avs_server_msg(param.c_str(), (unsigned long)param.length());
+    }
+    else if(strcmp(DS_Value.c_str(),"Set Device Settings") == 0){
+        XLOGD_INFO("Set Device setting....!!!\n");
+        rapidjson::Value::ConstMemberIterator Value_It;
+        rapidjson::Value::ConstMemberIterator Locale_It;
+        std::vector<std::string> locale_value;
+        std::string timezone_value;
+            
+        if (!findJSONNode(jsonNode, "values", &Value_It)) {
+            XLOGD_ERROR("parse values ERR: reason=ValuesTagMissing\n");
+            return false;
+        }
+            
+        if (findJSONNode(Value_It->value, "locale", &Locale_It)) {
+            if(Locale_It->value.IsArray()){
+                for (auto& val : Locale_It->value.GetArray()){
+                    if(val.IsString()){
+                        locale_value.emplace_back(val.GetString());
+                    } 
+                }
+                if (AvsSmartScreen) {
+                    AvsSmartScreen->ChangeDeviceSettings("locale",&locale_value);
+                }                  
+            }
+        }
+        else if (retrieveValue(Value_It->value, "timezone", &timezone_value)) {
+            if (AvsSmartScreen) {
+                AvsSmartScreen->ChangeDeviceSettings("timezone",&timezone_value);
+            }
+        }
+        else
+        {
+            XLOGD_ERROR("Invalid settings param....!!!\n");
+            return false;
+        }
+        
+    }
+    else{
+        XLOGD_ERROR("Invalid Device Settings....!!!\n");
+        return false;
+    }
+
+    return true;           
     
 }
 

@@ -324,17 +324,17 @@ void SmartScreen::ChangeVolume(int8_t volume,bool mute)
     
 }
 
-void SmartScreen::ChangeDeviceSettings(char* setting_type, std::string value)
+void SmartScreen::ChangeDeviceSettings(char* setting_type, void* value)
 {
     
-    if(m_interactionManager){
+    if(m_interactionManager && value){
         if(strcmp(setting_type,"locale") == 0)
         {
-            m_interactionManager->setLocale({value});
+            m_interactionManager->setLocale(*(std::vector<std::string>*)value);
         }
         else if(strcmp(setting_type,"timezone") == 0)
         {
-            m_interactionManager->setTimeZone(value);
+            m_interactionManager->setTimeZone(*(string*)value);
         }
         else
         {
