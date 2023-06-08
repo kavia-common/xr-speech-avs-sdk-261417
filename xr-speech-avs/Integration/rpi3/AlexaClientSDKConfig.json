@@ -39,7 +39,8 @@
         "databaseFilePath":"/opt/secure/AVS/db/notifications.db"
     },
     "sampleApp": {
-        "displayCardsSupported":true
+        "displayCardsSupported":true,
+        "firmwareVersion": 300
     },
     "gstreamerMediaPlayer":{
         "outputConversion":{
