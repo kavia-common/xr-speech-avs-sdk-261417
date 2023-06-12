@@ -10,7 +10,7 @@
  "resumed":true,
  "persistentpathpostfix":"SmartScreen",
  "configuration":{
-  "url":"http://127.0.0.1:50050/avs-sdk-oobe-screens/",
+  "url":"http://127.0.0.1:50050/alexa-smart-screen/",
   "injectedbundle":"libWPEInjectedBundle.so",
   "transparent":true,
   "compositor":"noaa",
