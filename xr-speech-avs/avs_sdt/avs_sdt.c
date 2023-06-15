@@ -318,8 +318,14 @@ void avs_server_msg(const char *message, unsigned long length)
 
 bool avs_sdt_send_msg(const char *msg)
 {
-    //return true;
-    //return Voice_send_msg_to_server(msg);
+    if(!Check_Connection_Status())
+    {
+        if(!retrigger_connection())
+        {
+            XLOGD_ERROR("Connection retrigger failed....");
+            return false;
+        }
+    }
     return no_poll_send_text_msg(msg,strlen(msg));
 }
 
