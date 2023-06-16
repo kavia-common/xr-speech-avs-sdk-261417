@@ -318,6 +318,10 @@ void avs_server_msg(const char *message, unsigned long length)
 
 bool avs_sdt_send_msg(const char *msg)
 {
+    if(!client_initialized){
+        client_initialized = Initialize_Client();
+    }
+
     if(!Check_Connection_Status())
     {
         if(!retrigger_connection())
