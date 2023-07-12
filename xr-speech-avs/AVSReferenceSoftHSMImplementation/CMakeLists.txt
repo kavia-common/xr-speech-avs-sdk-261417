@@ -1,0 +1,53 @@
+#
+# If not stated otherwise in this file or this component's LICENSE file the
+# following copyright and licenses apply:
+#
+# Copyright 2023 RDK Management
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+cmake_minimum_required(VERSION 3.0)
+set(PROJECT_NAME "avsSoftHSMKeyCreator")
+set(DESCRIPTION "PKCS11 Encryption Reference Implementation for AVS using SoftHSM.")
+set(DEFAULT_BUILD_TYPE "Release")
+
+project(${PROJECT_NAME} VERSION 1.0.0 LANGUAGES CXX)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    message(STATUS "Setting build type to '${DEFAULT_BUILD_TYPE}' as none was specified.")
+    set(CMAKE_BUILD_TYPE "${DEFAULT_BUILD_TYPE}" CACHE STRING "Choose the type of build." FORCE)
+    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "MinSizeRel" "RelWithDebInfo")
+endif()
+
+find_package(RapidJSON REQUIRED)
+
+set(ACSDK_PKCS11_SOPIN "826875866567836875" CACHE STRING "ACSDK PKCS11 SO PIN")
+set(ACSDK_SOFTHSM_WORKDIR "/opt/secure/AVS/" CACHE STRING "ACSDK SoftHSM Configuration & token directory.")
+
+include(GNUInstallDirs)
+
+add_executable(${PROJECT_NAME} avsSoftHSMKeyCreator.cpp)
+
+if(RapidJSON_FOUND)
+    target_include_directories(${PROJECT_NAME} PRIVATE ${RapidJSON_INCLUDE_DIRS})
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${RapidJSON_LIB_DIRS})
+else()
+    message(FATAL_ERROR "RapidJSON not found.")
+endif()
+
+target_compile_definitions(${PROJECT_NAME} PRIVATE ACSDK_PKCS11_SOPIN="${ACSDK_PKCS11_SOPIN}")
+target_compile_definitions(${PROJECT_NAME} PRIVATE ACSDK_SOFTHSM_WORKDIR="${ACSDK_SOFTHSM_WORKDIR}")
+
+# Install products
+install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

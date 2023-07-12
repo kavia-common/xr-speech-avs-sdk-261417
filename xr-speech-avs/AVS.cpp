@@ -129,7 +129,7 @@ void AVS_DeInitialize()
         if (!AvsSmartScreen->Deinitialize()) {
             XLOGD_ERROR("AvsSmartScreen->Deinitialize() failed.");
         }
-        
+
         if (AvsSmartScreen->AVSAppThread.joinable()) {
             XLOGD_DEBUG("AVSAppThread.joinable(), joining...");
             AvsSmartScreen->AVSAppThread.join();
@@ -285,7 +285,7 @@ bool Voice_send_msg_to_server(const char *msg)
            if (AvsSmartScreen) {
               AvsSmartScreen->ResetLogin();
            }
-           return true; 
+           return true;
         }
         if(strcmp(EventData.c_str(),"DismissAlert") == 0){
            XLOGD_INFO("Dismiss Active Alert....!!!\n");
@@ -293,15 +293,15 @@ bool Voice_send_msg_to_server(const char *msg)
            if (AvsSmartScreen) {
               AvsSmartScreen->DismissActiveAlert();
            }
-           return true; 
+           return true;
         }
         if(strcmp(EventData.c_str(),"Skip Alexa Login") == 0){
            XLOGD_INFO("AVS skip Login....!!!\n");
 
            std::string param = "{\"state_reporter\":\"login\",\"state\":\"User request to disable Alexa\"}";
            avs_server_msg(param.c_str(), (unsigned long)param.length());
-           
-           return true; 
+
+           return true;
         }
         if(Payload_It->value.HasMember("event") && Payload_It->value["event"].IsObject()){
             XLOGD_INFO("Process event object....!!!\n");
@@ -310,31 +310,31 @@ bool Voice_send_msg_to_server(const char *msg)
                 XLOGD_ERROR("parse Header ERR: reason=HeaderTagMissing\n");
                 return false;
             }
-            
+
             if (!findJSONNode(Event_It->value, "header", &Header_It)) {
                 XLOGD_ERROR("parse Header ERR: reason=HeaderTagMissing\n");
                 return false;
             }
-            
+
             if (!retrieveValue(Header_It->value, "namespace", &NameSpaceData)) {
                 XLOGD_ERROR("parse Namespace ERR: reason=NamespaceTagMissing\n");
                 return false;
             }
-            
+
             if(strcmp(NameSpaceData.c_str(),"Speaker") == 0){
                XLOGD_INFO("Change speaker setting....!!!\n");
-               
+
                 int64_t volume = 0;
                 bool mute;
                 rapidjson::Value::ConstMemberIterator EventPayload_It;
                 rapidjson::Value::ConstMemberIterator Volume_It;
                 rapidjson::Value::ConstMemberIterator Mute_It;
-                
+
                 if (!findJSONNode(Event_It->value, "payload", &EventPayload_It)) {
                     XLOGD_ERROR("parse payload ERR: reason=PayloadTagMissing\n");
                     return false;
                 }
-                
+
                 if (!findJSONNode(EventPayload_It->value, "volume", &Volume_It)) {
                     XLOGD_ERROR("parse Volume ERR: reason=VolumeTagMissing\n");
                     return false;
@@ -350,7 +350,7 @@ bool Voice_send_msg_to_server(const char *msg)
                     XLOGD_ERROR("parse Muted ERR: reason=MutedTagMissing\n");
                     return false;
                 }
-                
+
                 if (Mute_It->value.IsBool()) {
                     mute = Mute_It->value.GetBool();
                 }
@@ -361,14 +361,14 @@ bool Voice_send_msg_to_server(const char *msg)
                 if (AvsSmartScreen) {
                     AvsSmartScreen->ChangeVolume((int8_t)volume,mute);
                 }
-                return true; 
+                return true;
             }
         }
         else{
             XLOGD_ERROR("event object not found....!!!\n");
             return false;
         }
-        
+
         if (AvsSmartScreen) {
             BearerToken = AvsSmartScreen->GetBearerToken();
             AuthHeader.append(BearerToken);
@@ -421,12 +421,12 @@ bool handle_device_settings(const rapidjson::Value& jsonNode)
         XLOGD_ERROR("parse Payload ERR: reason=PayloadTagMissing\n");
         return false;
     }
-        
+
     if(strcmp(DS_Value.c_str(),"Get Device Settings") == 0){
         XLOGD_INFO("Get Device setting....!!!\n");
         qry_sql_db(getClientConfigValue("deviceSettings", "databaseFilePath"),(char*)LOCALE_SQL_QRY_CMD,(char*)"locale_qry");
         qry_sql_db(getClientConfigValue("deviceSettings", "databaseFilePath"),(char*)TIMEZONE_SQL_QRY_CMD,(char*)"timezone_qry");
-            
+
         std::string param;
         param.append("{\"deviceSettings\":{\"currentLocale\":");
         param.append(DefaultLocale);
@@ -445,22 +445,22 @@ bool handle_device_settings(const rapidjson::Value& jsonNode)
         rapidjson::Value::ConstMemberIterator Locale_It;
         std::vector<std::string> locale_value;
         std::string timezone_value;
-            
+
         if (!findJSONNode(jsonNode, "values", &Value_It)) {
             XLOGD_ERROR("parse values ERR: reason=ValuesTagMissing\n");
             return false;
         }
-            
+
         if (findJSONNode(Value_It->value, "locale", &Locale_It)) {
             if(Locale_It->value.IsArray()){
                 for (auto& val : Locale_It->value.GetArray()){
                     if(val.IsString()){
                         locale_value.emplace_back(val.GetString());
-                    } 
+                    }
                 }
                 if (AvsSmartScreen) {
                     AvsSmartScreen->ChangeDeviceSettings("locale",&locale_value);
-                }                  
+                }
             }
         }
         else if (retrieveValue(Value_It->value, "timezone", &timezone_value)) {
@@ -473,15 +473,15 @@ bool handle_device_settings(const rapidjson::Value& jsonNode)
             XLOGD_ERROR("Invalid settings param....!!!\n");
             return false;
         }
-        
+
     }
     else{
         XLOGD_ERROR("Invalid Device Settings....!!!\n");
         return false;
     }
 
-    return true;           
-    
+    return true;
+
 }
 
 void avs_server_msg(const char *message, unsigned long length)
@@ -489,11 +489,11 @@ void avs_server_msg(const char *message, unsigned long length)
     char json_msg[length+30];
     bzero(json_msg,sizeof(json_msg));
     snprintf(json_msg, sizeof(json_msg), "{\"xr_speech_avs\":%s}", message);
-    
+
     if(!(no_poll_send_msg(json_msg,(unsigned long)strlen(json_msg))))
     {
         XLOGD_ERROR("send server msg failed\n");
     }
-    
+
 }
 

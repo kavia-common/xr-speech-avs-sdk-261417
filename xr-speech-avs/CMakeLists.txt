@@ -56,6 +56,12 @@ set(AVS_SDT_WS_PORT "1234" CACHE STRING "Default port for SDT WS")
 set(AVS_NP_SERVER_ADDR "localhost" CACHE STRING "Default Nopoll websocket server addr")
 set(AVS_NP_LISTEN_ADDR "0.0.0.0" CACHE STRING "Default Nopoll listener addr")
 
+option(AVS_PKCS11_SOFTHSM "Enable AVS reference SoftHSM based PKCS11 support." OFF)
+
+if(AVS_PKCS11_SOFTHSM)
+    add_subdirectory("AVSReferenceSoftHSMImplementation")
+endif()
+
 # TODO: remove me ;)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fdiagnostics-color=always")
 

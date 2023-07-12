@@ -1,0 +1,216 @@
+/*
+ * If not stated otherwise in this file or this component's LICENSE file the
+ * following copyright and licenses apply:
+ *
+ * Copyright 2023 RDK Management
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ */
+
+/*
+ * This is just a reference implementation based on AVS documentation.
+ * TODOs: change popen with library calls, derive SO_PIN based on Account ID.
+ */
+
+#include <iostream>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <string>
+#include <rdkx_logger.h>
+#include <rapidjson/document.h>
+#include <rapidjson/istreamwrapper.h>
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/filereadstream.h>
+
+#ifndef ACSDK_PKCS11_SOPIN
+#error "ACSDK_PKCS11_SOPIN is undefined."
+#endif
+#ifndef ACSDK_SOFTHSM_WORKDIR
+#error "ACSDK_SOFTHSM_WORKDIR is undefined."
+#endif
+#ifndef ALEXA_CLIENT_CONFIG
+#error "ALEXA_CLIENT_CONFIG is undefined."
+#endif
+
+std::string getAlexaClientConfigValue(char* pkcs11ObjName, char* pkcs11ObjKeyName)
+{
+    using namespace rapidjson;
+    std::string pkcs11ObjValue = "";
+    XLOGD_INFO("Parsing '%s' for PKCS11 configurations.\n", ALEXA_CLIENT_CONFIG);
+
+    std::ifstream ifs (ALEXA_CLIENT_CONFIG, std::ifstream::in);
+    if (ifs.is_open()) {
+        IStreamWrapper isw { ifs };
+        Document doc {};
+        doc.ParseStream(isw);
+        if (doc.HasParseError()) return std::string("ERROR");
+
+        if (doc.IsObject() && doc.HasMember(pkcs11ObjName) && doc[pkcs11ObjName].IsObject()
+                && doc[pkcs11ObjName].GetObject().HasMember(pkcs11ObjKeyName)) {
+            const Value& pkcs11Obj = doc[pkcs11ObjName];
+            if (pkcs11Obj[pkcs11ObjKeyName].IsString()) {
+                pkcs11ObjValue = pkcs11Obj[pkcs11ObjKeyName].GetString();
+            }
+            XLOGD_DEBUG("Got member '%s' value as '%s'\n", pkcs11ObjKeyName, pkcs11ObjValue.c_str());
+        }
+    }
+    return pkcs11ObjValue;
+}
+
+int main(int argc, char** argv)
+{
+    int retVal = 0;
+    char buffer[128] = {'\0'};
+    std::string data("");
+
+    /* Ensure required binaries are available to proceed. */
+    std::string cmd = std::string("which softhsm2-util pkcs11-tool");
+    FILE *fptr = popen(cmd.c_str(), "r");
+    if (fptr) {
+        retVal = 0;
+        memset(buffer, 0, sizeof(buffer));
+        while (fgets(buffer, sizeof buffer, fptr) != NULL) {
+            data = buffer;
+            if ((std::string::npos != data.find("softhsm2-util"))||(std::string::npos != data.find("pkcs11-tool"))) retVal++;
+            if (feof(fptr)) break;
+        }
+        pclose(fptr);
+        if (2 != retVal) {
+            XLOGD_ERROR("Error failed: '%s'\n.", cmd.c_str());
+            cmd = std::string("type softhsm2-util pkcs11-tool");
+            fptr = popen(cmd.c_str(), "r");
+            if (fptr) {
+                retVal = 0;
+                memset(buffer, 0, sizeof(buffer));
+                while (fgets(buffer, sizeof buffer, fptr) != NULL) {
+                    data = buffer;
+                    if ((std::string::npos != data.find("softhsm2-util"))||(std::string::npos != data.find("pkcs11-tool"))) retVal++;
+                    if (feof(fptr)) break;
+                }
+                pclose(fptr);
+            }
+            XLOGD_ERROR("Error failed: '%s'\n.", cmd.c_str());
+            std::exit(EXIT_FAILURE);
+        }
+    }
+
+    std::string acsdkPKCS11Module = getAlexaClientConfigValue("pkcs11Module", "libraryPath");
+    std::string acsdkPKCS11Token = getAlexaClientConfigValue("pkcs11Module", "tokenName");
+    std::string acsdkPKCS11PIN = getAlexaClientConfigValue("pkcs11Module", "userPin");
+    std::string acsdkPKCS11MainKey = getAlexaClientConfigValue("pkcs11Module", "defaultKeyName");
+
+    XLOGD_DEBUG("Variables are:'%s', '%s', '%s'\n", acsdkPKCS11MainKey.c_str(), acsdkPKCS11Token.c_str(), acsdkPKCS11PIN.c_str());
+    XLOGD_DEBUG("Variables are:'%s', '%s', '%s'\n", ACSDK_PKCS11_SOPIN, acsdkPKCS11Module.c_str(), ACSDK_SOFTHSM_WORKDIR);
+
+    /* Check if HSM toekn with our label exists and exit if success. */
+    cmd = std::string("export SOFTHSM2_CONF=") + ACSDK_SOFTHSM_WORKDIR + "/.softhsm2/softhsm2.conf;pkcs11-tool --module " + acsdkPKCS11Module + " -t --label " + acsdkPKCS11MainKey;
+    fptr = popen(cmd.c_str(), "r");
+    if (fptr) {
+        retVal = 0;
+        memset(buffer, 0, sizeof(buffer));
+        while (fgets(buffer, sizeof buffer, fptr) != NULL) {
+            data = buffer;
+            if (std::string::npos != data.find("No errors")) retVal++;
+            if (feof(fptr)) break;
+        }
+        pclose(fptr);
+        if (retVal) {
+            XLOGD_ERROR("Healthy key detected; exiting to reuse.");
+            std::exit(EXIT_SUCCESS);
+        }
+    }
+
+    /* Could be corrupted; delete and re-create. */
+    if (!retVal) {
+        cmd = std::string("rm -rf ")+ ACSDK_SOFTHSM_WORKDIR +"/.softhsm2";
+        fptr = popen(cmd.c_str(), "r");
+        if (fptr) { pclose(fptr); }
+        cmd = std::string("mkdir -p ")+ ACSDK_SOFTHSM_WORKDIR +"/.softhsm2/tokens";
+        fptr = popen(cmd.c_str(), "r");
+        if (fptr) { pclose(fptr); }
+        cmd = std::string("chmod -R 700 ") + ACSDK_SOFTHSM_WORKDIR +"/.softhsm2";
+        fptr = popen(cmd.c_str(), "r");
+        if (fptr) { pclose(fptr); }
+        /* Create SoftHSM configuration file. */
+        cmd = std::string(ACSDK_SOFTHSM_WORKDIR) +"/.softhsm2/softhsm2.conf";
+        std::ofstream ostrm(cmd, std::ios::trunc);
+        ostrm << "directories.tokendir = " << ACSDK_SOFTHSM_WORKDIR << "/.softhsm2/tokens" << std::endl << "objectstore.backend = file" << std::endl;
+    }
+
+    /* Check if PKCS11 Token slot exists; else create. */
+    cmd = std::string("export SOFTHSM2_CONF=") + ACSDK_SOFTHSM_WORKDIR + "/.softhsm2/softhsm2.conf;softhsm2-util --show-slots";
+    fptr = popen(cmd.c_str(), "r");
+    if (fptr) {
+        retVal = 0;
+        memset(buffer, 0, sizeof(buffer));
+        while (fgets(buffer, sizeof buffer, fptr) != NULL) {
+            data = buffer;
+            if (std::string::npos != data.find(acsdkPKCS11Token)) retVal++;
+            if (feof(fptr)) break;
+        }
+        pclose(fptr);
+        if (!retVal) {
+            /* Create PKCS11 Token */
+            cmd = std::string("export SOFTHSM2_CONF=") + ACSDK_SOFTHSM_WORKDIR + "/.softhsm2/softhsm2.conf;softhsm2-util --init-token ";
+            cmd += std::string("--free --label ") + acsdkPKCS11Token +" --pin " + acsdkPKCS11PIN + " --so-pin " + ACSDK_PKCS11_SOPIN;
+            fptr = popen(cmd.c_str(), "r");
+            if (fptr) {
+                retVal = 0;
+                memset(buffer, 0, sizeof(buffer));
+                while (fgets(buffer, sizeof buffer, fptr) != NULL) {
+                    data = buffer;
+                    if (std::string::npos != data.find("The token has been initialized")) retVal++;
+                    if (feof(fptr)) break;
+                }
+                pclose(fptr);
+                if (!retVal) { std::exit(EXIT_FAILURE); }
+            }
+        }
+    }
+
+    /* Create HSM secret. */
+    cmd = std::string("export SOFTHSM2_CONF=") + ACSDK_SOFTHSM_WORKDIR + "/.softhsm2/softhsm2.conf;pkcs11-tool --module " + acsdkPKCS11Module + " --pin " + acsdkPKCS11PIN;
+    cmd += std::string(" --token-label ") + acsdkPKCS11Token + " --keygen --key-type aes:32 --private --sensitive --label " + acsdkPKCS11MainKey;
+    fptr = popen(cmd.c_str(), "r");
+    if (fptr) {
+        retVal = 0;
+        memset(buffer, 0, sizeof(buffer));
+        while (fgets(buffer, sizeof buffer, fptr) != NULL) {
+            data = buffer;
+            if (std::string::npos != data.find(acsdkPKCS11MainKey)) retVal++;
+            if (feof(fptr)) break;
+        }
+        pclose(fptr);
+        if (!retVal) { std::exit(EXIT_FAILURE); }
+    }
+
+    /* Verify HSM secret. */
+    cmd = std::string("export SOFTHSM2_CONF=") + ACSDK_SOFTHSM_WORKDIR + "/.softhsm2/softhsm2.conf;pkcs11-tool --module " + acsdkPKCS11Module + " --login --pin " + acsdkPKCS11PIN;
+    cmd += std::string(" --token-label ") + acsdkPKCS11Token + " -LO";
+    fptr = popen(cmd.c_str(), "r");
+    if (fptr) {
+        retVal = 0;
+        memset(buffer, 0, sizeof(buffer));
+        while (fgets(buffer, sizeof buffer, fptr) != NULL) {
+            data = buffer;
+            if ((std::string::npos != data.find(acsdkPKCS11MainKey))||(std::string::npos != data.find(acsdkPKCS11Token))) retVal++;
+            if (feof(fptr)) break;
+        }
+        pclose(fptr);
+        if (2 != retVal) { std::exit(EXIT_FAILURE); }
+    }
+    XLOGD_ERROR("Required HSM keys created.");
+    return 0;
+}

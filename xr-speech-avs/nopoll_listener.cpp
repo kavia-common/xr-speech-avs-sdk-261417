@@ -53,7 +53,7 @@ nopoll_bool on_connection_opened (noPollCtx * ctx, noPollConn * conn, noPollPtr 
         XLOGD_ERROR("ERROR: failed to configure non-blocking state to connection..\n");
         return nopoll_false;
     } /* end if */
-    
+
     if(send_conn == nullptr){
         send_conn = conn;
     }
@@ -69,7 +69,7 @@ void listener_on_message (noPollCtx * ctx, noPollConn * conn, noPollMsg * msg, n
    bool invalid = false;
    static bool expecting_fragment_frame = false;
    noPollMsg  * aux;
-   
+
    if(!expecting_fragment_frame){
     noPollOpCode opcode = nopoll_msg_opcode(msg);
     switch(opcode) {
@@ -139,10 +139,10 @@ void listener_on_message (noPollCtx * ctx, noPollConn * conn, noPollMsg * msg, n
             Voice_Data(0, audio_buffer, length);
         }
     }
-   
+
     nopoll_msg_unref(msg);
     return;
-    
+
 }
 
 void process_text_msg(const char *msg, int lenght)
@@ -150,7 +150,7 @@ void process_text_msg(const char *msg, int lenght)
     rapidjson::Document doc;
     std::string payload = msg;
     std::string msgType = "";
-    
+
     if (parseJSONString(payload, &doc) == true) {
         if (retrieveValue(doc, "msgType", &msgType)) {
             //XLOGD_ERROR("parse msgPayload ERR: reason=msgPayloadTagMissing\n");
@@ -175,9 +175,9 @@ bool no_poll_send_msg(char *message, unsigned long length)
     XLOGD_DEBUG("no_poll_send_msg: bytes_sent %ld , lenght %ld .....message %s...\n", bytes_sent, length, message);
     if ( bytes_sent != length) {
         return false;
-    } 
+    }
     return true;
-    
+
 }
 
 int main (void)
@@ -203,10 +203,10 @@ int main (void)
 
     /* set on open */
     nopoll_ctx_set_on_open (ctx, on_connection_opened, NULL);
-    
+
     //Initialize AVS
     AVS_Initialize();
-    
+
     /* process events */
     nopoll_loop_wait (ctx, 0);
 
