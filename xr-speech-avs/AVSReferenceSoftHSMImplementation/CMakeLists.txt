@@ -31,8 +31,9 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 find_package(RapidJSON REQUIRED)
+find_package(RFC)
 
-set(ACSDK_PKCS11_SOPIN "826875866567836875" CACHE STRING "ACSDK PKCS11 SO PIN")
+set(AVS_ALEXA_CLIENT_CONFIG "${AVS_DATA_PATH}/${AVS_NAME}/AlexaClientSDKConfig.json" CACHE STRING "Absolute AlexaClientConfig.json file name.")
 set(ACSDK_SOFTHSM_WORKDIR "/opt/secure/AVS/" CACHE STRING "ACSDK SoftHSM Configuration & token directory.")
 
 include(GNUInstallDirs)
@@ -46,7 +47,16 @@ else()
     message(FATAL_ERROR "RapidJSON not found.")
 endif()
 
-target_compile_definitions(${PROJECT_NAME} PRIVATE ACSDK_PKCS11_SOPIN="${ACSDK_PKCS11_SOPIN}")
+if(RFC_FOUND)
+    message(INFO "RFC found; defining ACSDK_USE_RFC & RDK_BUILD")
+    target_compile_definitions(${PROJECT_NAME} PRIVATE ACSDK_USE_RFC RDK_BUILD)
+    target_include_directories(${PROJECT_NAME} PRIVATE ${RFC_INCLUDE_DIRS})
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${RFC_LIBRARIES})
+else()
+    message(INFO "RFC not found.")
+endif()
+
+target_compile_definitions(${PROJECT_NAME} PRIVATE ALEXA_CLIENT_CONFIG="${AVS_ALEXA_CLIENT_CONFIG}")
 target_compile_definitions(${PROJECT_NAME} PRIVATE ACSDK_SOFTHSM_WORKDIR="${ACSDK_SOFTHSM_WORKDIR}")
 
 # Install products

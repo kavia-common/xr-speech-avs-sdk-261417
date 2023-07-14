@@ -28,23 +28,47 @@
 #include <cstring>
 #include <fstream>
 #include <string>
-#include <rdkx_logger.h>
 #include <rapidjson/document.h>
 #include <rapidjson/istreamwrapper.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/filereadstream.h>
-
-#ifndef ACSDK_PKCS11_SOPIN
-#error "ACSDK_PKCS11_SOPIN is undefined."
+#ifdef ACSDK_USE_RFC
+#include <rfcapi.h>
 #endif
+#ifdef RDK_BUILD
+#include <rdkx_logger.h>
+#else /* !RDK_BUILD */
+#define XLOGD_INFO(fmt, args...)
+#define XLOGD_DEBUG(fmt, args...)
+#define XLOGD_ERROR(fmt, args...)
+#endif
+
 #ifndef ACSDK_SOFTHSM_WORKDIR
 #error "ACSDK_SOFTHSM_WORKDIR is undefined."
+#else
+#pragma message ACSDK_SOFTHSM_WORKDIR
 #endif
 #ifndef ALEXA_CLIENT_CONFIG
 #error "ALEXA_CLIENT_CONFIG is undefined."
+#else
+#pragma message ALEXA_CLIENT_CONFIG
 #endif
 
-std::string getAlexaClientConfigValue(char* pkcs11ObjName, char* pkcs11ObjKeyName)
+std::string getDeviceSerialNumber(void)
+{
+    std::string serialNumber("ERROR");
+#ifdef ACSDK_USE_RFC
+    RFC_ParamData_t param;
+    auto status = getRFCParameter(nullptr, "Device.DeviceInfo.SerialNumber", &param);
+    if ((status == WDMP_SUCCESS) && param.value[0]) {
+        serialNumber = param.value;
+        XLOGD_INFO("getRFCParameter Device.DeviceInfo.SerialNumber: '%s'\n", serialNumber.c_str());
+    }
+#endif
+    return serialNumber;
+}
+
+std::string getAlexaClientConfigValue(const char* pkcs11ObjName, const char* pkcs11ObjKeyName)
 {
     using namespace rapidjson;
     std::string pkcs11ObjValue = "";
@@ -110,9 +134,10 @@ int main(int argc, char** argv)
     std::string acsdkPKCS11Token = getAlexaClientConfigValue("pkcs11Module", "tokenName");
     std::string acsdkPKCS11PIN = getAlexaClientConfigValue("pkcs11Module", "userPin");
     std::string acsdkPKCS11MainKey = getAlexaClientConfigValue("pkcs11Module", "defaultKeyName");
+    std::string soPIN = getDeviceSerialNumber();
 
     XLOGD_DEBUG("Variables are:'%s', '%s', '%s'\n", acsdkPKCS11MainKey.c_str(), acsdkPKCS11Token.c_str(), acsdkPKCS11PIN.c_str());
-    XLOGD_DEBUG("Variables are:'%s', '%s', '%s'\n", ACSDK_PKCS11_SOPIN, acsdkPKCS11Module.c_str(), ACSDK_SOFTHSM_WORKDIR);
+    XLOGD_DEBUG("Variables are:'%s', '%s', '%s'\n", soPIN.c_str(), acsdkPKCS11Module.c_str(), ACSDK_SOFTHSM_WORKDIR);
 
     /* Check if HSM toekn with our label exists and exit if success. */
     cmd = std::string("export SOFTHSM2_CONF=") + ACSDK_SOFTHSM_WORKDIR + "/.softhsm2/softhsm2.conf;pkcs11-tool --module " + acsdkPKCS11Module + " -t --label " + acsdkPKCS11MainKey;
@@ -164,7 +189,7 @@ int main(int argc, char** argv)
         if (!retVal) {
             /* Create PKCS11 Token */
             cmd = std::string("export SOFTHSM2_CONF=") + ACSDK_SOFTHSM_WORKDIR + "/.softhsm2/softhsm2.conf;softhsm2-util --init-token ";
-            cmd += std::string("--free --label ") + acsdkPKCS11Token +" --pin " + acsdkPKCS11PIN + " --so-pin " + ACSDK_PKCS11_SOPIN;
+            cmd += std::string("--free --label ") + acsdkPKCS11Token +" --pin " + acsdkPKCS11PIN + " --so-pin " + soPIN;
             fptr = popen(cmd.c_str(), "r");
             if (fptr) {
                 retVal = 0;
