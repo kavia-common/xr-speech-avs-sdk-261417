@@ -9,6 +9,12 @@
         "manufacturerName": "RDK_Accelerator",
         "description": "RDKM_AVS_Project"
     },
+    "pkcs11Module":{
+        "libraryPath":"/usr/lib/softhsm/libsofthsm2.so",
+        "tokenName":"ACSDK",
+        "userPin":"97114118100115",
+        "defaultKeyName":"acsdkMain"
+    },
     "capabilitiesDelegate":{
         "databaseFilePath":"/opt/secure/AVS/db/capabilitiesDelegate.db"
     },
