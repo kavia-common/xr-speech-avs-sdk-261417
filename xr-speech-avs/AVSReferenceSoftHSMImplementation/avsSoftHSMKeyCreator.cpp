@@ -28,6 +28,8 @@
 #include <cstring>
 #include <fstream>
 #include <string>
+#include <dlfcn.h>
+#include <filesystem>
 #include <rapidjson/document.h>
 #include <rapidjson/istreamwrapper.h>
 #include <rapidjson/stringbuffer.h>
@@ -38,9 +40,9 @@
 #ifdef RDK_BUILD
 #include <rdkx_logger.h>
 #else /* !RDK_BUILD */
-#define XLOGD_INFO(fmt, args...)
-#define XLOGD_DEBUG(fmt, args...)
-#define XLOGD_ERROR(fmt, args...)
+#define XLOGD_INFO(fmt, args...)    fprintf(stdout, fmt, ##args)
+#define XLOGD_DEBUG(fmt, args...)   fprintf(stdout, fmt, ##args)
+#define XLOGD_ERROR(fmt, args...)   fprintf(stdout, fmt, ##args)
 #endif
 
 #ifndef ACSDK_SOFTHSM_WORKDIR
@@ -71,24 +73,28 @@ std::string getDeviceSerialNumber(void)
 std::string getAlexaClientConfigValue(const char* pkcs11ObjName, const char* pkcs11ObjKeyName)
 {
     using namespace rapidjson;
-    std::string pkcs11ObjValue = "";
-    XLOGD_INFO("Parsing '%s' for PKCS11 configurations.\n", ALEXA_CLIENT_CONFIG);
+    static std::string pkcs11ObjValue("ERROR");
+    XLOGD_INFO("Parsing '%s' for '%s:%s' configurations.\n", ALEXA_CLIENT_CONFIG, pkcs11ObjName, pkcs11ObjKeyName);
 
     std::ifstream ifs (ALEXA_CLIENT_CONFIG, std::ifstream::in);
     if (ifs.is_open()) {
         IStreamWrapper isw { ifs };
         Document doc {};
         doc.ParseStream(isw);
-        if (doc.HasParseError()) return std::string("ERROR");
-
-        if (doc.IsObject() && doc.HasMember(pkcs11ObjName) && doc[pkcs11ObjName].IsObject()
+        if (doc.HasParseError() || !doc.HasMember(pkcs11ObjName) || !doc[pkcs11ObjName].IsObject()
+            || !doc[pkcs11ObjName].GetObject().HasMember(pkcs11ObjKeyName)) {
+            XLOGD_ERROR("%s is not matching with required parse logic.\n", ALEXA_CLIENT_CONFIG);
+            return std::string("ERROR");
+        } else if (doc.IsObject() && doc.HasMember(pkcs11ObjName) && doc[pkcs11ObjName].IsObject()
                 && doc[pkcs11ObjName].GetObject().HasMember(pkcs11ObjKeyName)) {
             const Value& pkcs11Obj = doc[pkcs11ObjName];
             if (pkcs11Obj[pkcs11ObjKeyName].IsString()) {
                 pkcs11ObjValue = pkcs11Obj[pkcs11ObjKeyName].GetString();
             }
-            XLOGD_DEBUG("Got member '%s' value as '%s'\n", pkcs11ObjKeyName, pkcs11ObjValue.c_str());
+            XLOGD_DEBUG("Got member '%s' with value '%s'\n", pkcs11ObjKeyName, pkcs11ObjValue.c_str());
         }
+    } else {
+        XLOGD_ERROR("ifstream error: '%s'\n", ALEXA_CLIENT_CONFIG);
     }
     return pkcs11ObjValue;
 }
@@ -136,6 +142,12 @@ int main(int argc, char** argv)
     std::string acsdkPKCS11MainKey = getAlexaClientConfigValue("pkcs11Module", "defaultKeyName");
     std::string soPIN = getDeviceSerialNumber();
 
+    if ((acsdkPKCS11Module == "ERROR") || (acsdkPKCS11Token == "ERROR")|| (acsdkPKCS11PIN == "ERROR")||
+        (acsdkPKCS11MainKey == "ERROR") || (soPIN == "ERROR")) {
+        XLOGD_ERROR("Abort; getAlexaClientConfigValue or getDeviceSerialNumber returned ERROR.");
+        std::exit(EXIT_FAILURE);
+    }
+
     XLOGD_DEBUG("Variables are:'%s', '%s', '%s'\n", acsdkPKCS11MainKey.c_str(), acsdkPKCS11Token.c_str(), acsdkPKCS11PIN.c_str());
     XLOGD_DEBUG("Variables are:'%s', '%s', '%s'\n", soPIN.c_str(), acsdkPKCS11Module.c_str(), ACSDK_SOFTHSM_WORKDIR);
 
@@ -152,22 +164,17 @@ int main(int argc, char** argv)
         }
         pclose(fptr);
         if (retVal) {
-            XLOGD_ERROR("Healthy key detected; exiting to reuse.");
+            XLOGD_ERROR("Healthy key detected; exiting to reuse.\n");
             std::exit(EXIT_SUCCESS);
         }
     }
 
     /* Could be corrupted; delete and re-create. */
     if (!retVal) {
-        cmd = std::string("rm -rf ")+ ACSDK_SOFTHSM_WORKDIR +"/.softhsm2";
-        fptr = popen(cmd.c_str(), "r");
-        if (fptr) { pclose(fptr); }
-        cmd = std::string("mkdir -p ")+ ACSDK_SOFTHSM_WORKDIR +"/.softhsm2/tokens";
-        fptr = popen(cmd.c_str(), "r");
-        if (fptr) { pclose(fptr); }
-        cmd = std::string("chmod -R 700 ") + ACSDK_SOFTHSM_WORKDIR +"/.softhsm2";
-        fptr = popen(cmd.c_str(), "r");
-        if (fptr) { pclose(fptr); }
+        if (std::filesystem::remove_all(std::string(ACSDK_SOFTHSM_WORKDIR)+"/.softhsm2"))
+            XLOGD_DEBUG("remove_all for '%s/.softhsm2' failed.", ACSDK_SOFTHSM_WORKDIR);
+        if (!std::filesystem::create_directories(std::string(ACSDK_SOFTHSM_WORKDIR)+"/.softhsm2/tokens"))
+            XLOGD_DEBUG("create_directories for '%s/.softhsm2/tokens' failed.", ACSDK_SOFTHSM_WORKDIR);
         /* Create SoftHSM configuration file. */
         cmd = std::string(ACSDK_SOFTHSM_WORKDIR) +"/.softhsm2/softhsm2.conf";
         std::ofstream ostrm(cmd, std::ios::trunc);
@@ -236,6 +243,6 @@ int main(int argc, char** argv)
         pclose(fptr);
         if (2 != retVal) { std::exit(EXIT_FAILURE); }
     }
-    XLOGD_ERROR("Required HSM keys created.");
+    XLOGD_ERROR("Required HSM keys created.\n");
     return 0;
 }

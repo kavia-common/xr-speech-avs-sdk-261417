@@ -31,7 +31,6 @@ message(NOTICE "NAMESPACE is '${NAMESPACE}'")
 
 find_package(GStreamer REQUIRED)
 find_package(AlexaClientSDK REQUIRED)
-#find_package(AlexaSmartScreenSDK REQUIRED)
 
 find_package(Asio REQUIRED)
 pkg_check_modules(PC_EVDEV libevdev REQUIRED)

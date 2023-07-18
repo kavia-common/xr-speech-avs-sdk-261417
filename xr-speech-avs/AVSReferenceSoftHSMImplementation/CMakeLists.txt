@@ -33,12 +33,26 @@ endif()
 find_package(RapidJSON REQUIRED)
 find_package(RFC)
 
+include(CheckLibraryExists)
+check_library_exists(dl dlopen "" HAVE_DLOPEN)
+
 set(AVS_ALEXA_CLIENT_CONFIG "${AVS_DATA_PATH}/${AVS_NAME}/AlexaClientSDKConfig.json" CACHE STRING "Absolute AlexaClientConfig.json file name.")
 set(ACSDK_SOFTHSM_WORKDIR "/opt/secure/AVS/" CACHE STRING "ACSDK SoftHSM Configuration & token directory.")
 
 include(GNUInstallDirs)
 
 add_executable(${PROJECT_NAME} avsSoftHSMKeyCreator.cpp)
+set_target_properties(${PROJECT_NAME} PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED YES
+    CXX_EXTENSIONS NO
+)
+
+if(HAVE_DLOPEN)
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_DL_LIBS})
+else()
+    message(FATAL_ERROR "dl for dlopen not found.")
+endif()
 
 if(RapidJSON_FOUND)
     target_include_directories(${PROJECT_NAME} PRIVATE ${RapidJSON_INCLUDE_DIRS})
@@ -48,12 +62,12 @@ else()
 endif()
 
 if(RFC_FOUND)
-    message(INFO "RFC found; defining ACSDK_USE_RFC & RDK_BUILD")
+    message("RFC found; defining ACSDK_USE_RFC & RDK_BUILD")
     target_compile_definitions(${PROJECT_NAME} PRIVATE ACSDK_USE_RFC RDK_BUILD)
     target_include_directories(${PROJECT_NAME} PRIVATE ${RFC_INCLUDE_DIRS})
     target_link_libraries(${PROJECT_NAME} PRIVATE ${RFC_LIBRARIES})
 else()
-    message(INFO "RFC not found.")
+    message("RFC not found.")
 endif()
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE ALEXA_CLIENT_CONFIG="${AVS_ALEXA_CLIENT_CONFIG}")
