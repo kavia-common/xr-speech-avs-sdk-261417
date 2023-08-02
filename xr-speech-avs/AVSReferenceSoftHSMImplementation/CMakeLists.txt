@@ -22,6 +22,8 @@ set(PROJECT_NAME "avsSoftHSMKeyCreator")
 set(DESCRIPTION "PKCS11 Encryption Reference Implementation for AVS using SoftHSM.")
 set(DEFAULT_BUILD_TYPE "Release")
 
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
 project(${PROJECT_NAME} VERSION 1.0.0 LANGUAGES CXX)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -32,6 +34,7 @@ endif()
 
 find_package(RapidJSON REQUIRED)
 find_package(RFC)
+find_package(IARMBus)
 
 include(CheckLibraryExists)
 check_library_exists(dl dlopen "" HAVE_DLOPEN)
@@ -68,6 +71,15 @@ if(RFC_FOUND)
     target_link_libraries(${PROJECT_NAME} PRIVATE ${RFC_LIBRARIES})
 else()
     message("RFC not found.")
+endif()
+
+if(IARMBUS_FOUND)
+    message("IARMBus found; defining ACSDK_USE_IARMBUS")
+    target_compile_definitions(${PROJECT_NAME} PRIVATE ACSDK_USE_IARMBUS)
+    target_include_directories(${PROJECT_NAME} PRIVATE ${IARMBUS_INCLUDE_DIRS})
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${IARMBUS_LIBRARIES})
+else()
+    message("IARMBus not found.")
 endif()
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE ALEXA_CLIENT_CONFIG="${AVS_ALEXA_CLIENT_CONFIG}")

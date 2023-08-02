@@ -37,6 +37,10 @@
 #ifdef ACSDK_USE_RFC
 #include <rfcapi.h>
 #endif
+#ifdef ACSDK_USE_IARMBUS
+#include <mfrMgr.h>
+#include <libIBus.h>
+#endif
 #ifdef RDK_BUILD
 #include <rdkx_logger.h>
 #else /* !RDK_BUILD */
@@ -56,17 +60,62 @@
 #pragma message ALEXA_CLIENT_CONFIG
 #endif
 
+
+
+bool iarm_init(void) {
+   IARM_Result_t result;
+   // Initialize the IARM Bus
+   result = IARM_Bus_Init("avsSoftHSMKeyCreator");
+   if(IARM_RESULT_SUCCESS != result) {
+      XLOGD_ERROR(" Unable to initialize IARM bus!\n");
+      return(false);
+   }
+   // Connect to IARM Bus
+   result = IARM_Bus_Connect();
+   if(IARM_RESULT_SUCCESS != result) {
+      XLOGD_ERROR(" Unable to connect IARM bus!\n");
+      return(false);
+   }
+   return(true);
+}
+
+bool GetMFRSerialData(std::string& response)
+{
+    bool result = false;
+#ifdef ACSDK_USE_IARMBUS
+    if(!iarm_init()){
+        return result;
+    }
+    IARM_Bus_MFRLib_GetSerializedData_Param_t param;
+    param.bufLen = 0;
+    param.type = mfrSERIALIZED_TYPE_SERIALNUMBER;
+    auto status = IARM_Bus_Call(
+        IARM_BUS_MFRLIB_NAME, IARM_BUS_MFRLIB_API_GetSerializedData, &param, sizeof(param));
+    if ((status == IARM_RESULT_SUCCESS) && param.bufLen) {
+        response.assign(param.buffer, param.bufLen);
+        XLOGD_INFO("Get IARM_BUS_MFRLIB_API_GetSerializedData: '%s'\n", response.c_str());
+        result = true;
+    } else {
+        XLOGD_INFO("MFR error [%d]", status);
+    }
+#endif
+    return result;
+}
+
 std::string getDeviceSerialNumber(void)
 {
     std::string serialNumber("ERROR");
-#ifdef ACSDK_USE_RFC
-    RFC_ParamData_t param;
-    auto status = getRFCParameter(nullptr, "Device.DeviceInfo.SerialNumber", &param);
-    if ((status == WDMP_SUCCESS) && param.value[0]) {
-        serialNumber = param.value;
-        XLOGD_INFO("getRFCParameter Device.DeviceInfo.SerialNumber: '%s'\n", serialNumber.c_str());
+    if(!GetMFRSerialData(serialNumber)){
+    #ifdef ACSDK_USE_RFC
+        RFC_ParamData_t param;
+        auto status = getRFCParameter(nullptr, "Device.DeviceInfo.SerialNumber", &param);
+        if ((status == WDMP_SUCCESS) && param.value[0]) {
+            serialNumber = param.value;
+            XLOGD_INFO("getRFCParameter Device.DeviceInfo.SerialNumber: '%s'\n", serialNumber.c_str());
+        }
+    #endif
     }
-#endif
+
     return serialNumber;
 }
 
